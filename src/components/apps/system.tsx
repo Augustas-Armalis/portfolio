@@ -159,11 +159,15 @@ function AboutPane() {
       </div>
       {[
         { k: "Story", v: about.story },
-        { k: "Goals", v: about.goals },
+        { k: "Goals", v: [about.goals] },
       ].map((x) => (
         <div key={x.k}>
           <SectionHeader mac={!compact}>{x.k}</SectionHeader>
-          <p className={`max-w-[56ch] px-1 text-ink [text-wrap:pretty] ${compact ? "t-sub" : "text-[13px] leading-[19px]"}`}>{x.v}</p>
+          <div className={`max-w-[56ch] space-y-2.5 px-1 text-ink [text-wrap:pretty] ${compact ? "t-sub" : "text-[13px] leading-[19px]"}`}>
+            {x.v.map((t) => (
+              <p key={t}>{t}</p>
+            ))}
+          </div>
         </div>
       ))}
       {rows(about.facts)}

@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter" 
 const SITE = "https://augustasarmalis.com";
 const TITLE = "Augustas Armalis";
 const DESCRIPTION =
-  "Design engineer and founder from Kaunas, Lithuania. Head of design at Webstern (webstern.co), a full-stack web partner for SaaS and AI teams. Contles, Lunor, Filzy, Capto, music and a novel, all inside a little operating system.";
+  "Design engineer from Kaunas, Lithuania, and founder of Webstern (webstern.co), a design studio of three for SaaS and AI teams. Client work, Contles, Lunor, Filzy, music and a novel, all inside a little operating system.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -89,18 +89,22 @@ const jsonLd = {
       familyName: "Armalis",
       url: SITE,
       image: `${SITE}/img/augustas.jpg`,
-      jobTitle: "Design engineer and founder",
+      jobTitle: "Founder & lead design engineer",
       description: DESCRIPTION,
       nationality: { "@type": "Country", name: "Lithuania" },
       homeLocation: { "@type": "Place", name: "Kaunas, Lithuania" },
-      knowsAbout: ["Product design", "Interface design", "Design engineering", "Front-end development", "WebGL and three.js", "Music production", "Writing"],
+      knowsAbout: ["Web design", "Product design", "Design engineering", "Design systems", "Brand identity", "Front-end development", "WebGL and three.js", "Music production", "Writing"],
+      knowsLanguage: ["lt", "en", "fr"],
+      award: ["1st place, ISM Entrepreneurship Club, 2026"],
       sameAs: [
         "https://webstern.co",
         "https://x.com/augustasdesign",
         "https://www.instagram.com/augustas_armalis",
         "https://www.linkedin.com/in/armaugustas",
+        "https://open.spotify.com/artist/1caZzY2xlQW23Xe1DWtw6H",
+        "https://www.youtube.com/@hollowkidsongs",
       ],
-      worksFor: { "@type": "Organization", name: "Webstern", url: "https://webstern.co" },
+      worksFor: { "@type": "Organization", name: "Webstern", url: "https://webstern.co", foundingDate: "2024-12", founder: { "@id": PERSON_ID } },
     },
     {
       "@type": "WebSite",
