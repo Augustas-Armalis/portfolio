@@ -295,7 +295,6 @@ const larpo: Project = {
       href: "https://webstern.co/case-studies/acquisity/",
     },
     { name: "Sellify", body: "Product design and front end for an AI ad workspace. The brand page, the website and light mode first, now the product itself, on a design system of its own." },
-    { name: "Love Loyalty", body: "A new brand and website for a Shopify loyalty app, trusted by 1,500+ brands.", soon: true },
     { name: "God of Prompt", body: "A landing page, live in one week. Then they kept us on.", href: "https://webstern.co/case-studies/god-of-prompt/" },
     { name: "Poof", body: "A landing page in under two weeks, then a new logo and product design.", href: "https://webstern.co/case-studies/poof/" },
     { name: "Sapone", body: "The launch website for a cosmetics brand, with 11,000+ people on the waitlist." },
@@ -677,7 +676,7 @@ export const resume = {
     {
       title: "Experience",
       rows: [
-        { when: "Dec 2024 – now", title: "Founder & lead design engineer", org: "Webstern", body: "Websites, brands and products for SaaS and AI teams, from the first sketch to live code. Kaching, Acquisity, Sellify, God of Prompt, Poof, Sapone and Spinly, with Love Loyalty next. Six figures reached alone, now a team of three.", app: "larpo" },
+        { when: "Dec 2024 – now", title: "Founder & lead design engineer", org: "Webstern", body: "Websites, brands and products for SaaS and AI teams, from the first sketch to live code. Kaching, Acquisity, Sellify, God of Prompt, Poof, Sapone and Spinly. Six figures reached alone, now a team of three.", app: "larpo" },
         { when: "Aug 2026 – now", title: "Product designer & design engineer", org: "Sellify", body: "Freelance. An AI workspace where ecommerce brands and agencies research, make and launch ads. I design the product, build the front end in the team's own codebase, and made the UI kit and design system it runs on." },
         { when: "Sep 2025 – now", title: "Senior product designer & design engineer", org: "Acquisity", body: "Freelance. An AI CRM and sales platform: onboarding, CRM, dashboards, billing, the workflow builder and the AI agents. Then the rebrand, the website, and my own designs built in their codebase." },
         { when: "Dec 2025 – Oct 2026", title: "Founder & CEO", org: "Contles", body: "Brands found creators, briefed them and paid them in one place. Idea to public launch in under five months without investment, around 270 creators and 80+ brands, a team of up to six. I built the whole front end.", app: "contles" },
@@ -747,7 +746,7 @@ export const notes: Note[] = [
     title: "Now",
     date: "December 2026",
     blocks: [
-      { p: "Webstern is the main thing: websites, brands and products for SaaS and AI teams. Kaching is live. Love Loyalty is next." },
+      { p: "Webstern is the main thing: websites, brands and products for SaaS and AI teams. Kaching is live." },
       { p: "Product design and front end at Acquisity and Sellify." },
       { h: "On the side" },
       { list: ["Writing songs. Returning Home is the newest.", "Lunor, more than 360 designs and growing.", "Cortex, a brain for design. Soon."] },
