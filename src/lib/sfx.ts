@@ -163,6 +163,16 @@ if (typeof window !== "undefined") {
     }
   };
   ["pointerdown", "keydown", "touchstart"].forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }));
+  // (the first audio graph a browser makes holds the page for a tenth of a second or more: it is made in a quiet
+  // moment, asleep, and not under the first press)
+  const quiet = () => {
+    try {
+      if (!unlocked) graph();
+    } catch {
+      /* no audio */
+    }
+  };
+  window.setTimeout(() => ("requestIdleCallback" in window ? window.requestIdleCallback(quiet, { timeout: 4000 }) : quiet()), 2500);
 }
 
 // seconds of near-silence at the start of a buffer

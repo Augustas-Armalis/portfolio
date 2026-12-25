@@ -5,7 +5,8 @@ import { GEIST, geistReady } from "./font";
 // date, and a large live clock. On the phone it's the iOS-style lock screen.
 // Values are written as display (sRGB) colour, like the boot frame.
 
-const WALL = { desktop: "/wallpapers/founder-foggy-sunrise.jpg", mobile: "/wallpapers/golden-peaks-phone.webp" };
+// (the still of the wallpaper the OS starts with, so that nothing changes when the display is stepped into)
+const WALL = { desktop: "/wallpapers/worlds/friendship.webp", mobile: "/wallpapers/worlds/friendship-phone.webp" };
 const FONT = GEIST;
 
 export function makeLockScreen(mobile: boolean) {
