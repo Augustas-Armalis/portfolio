@@ -247,8 +247,8 @@ export function Ground({ fogDensity }: { fogDensity: number }) {
         uniforms: {
           ...SKY_U,
           uFog: { value: fogDensity },
-          uGrassTex: { value: tex("/scene/tex/sparse_grass_diff.jpg", 1) },
-          uDirtTex: { value: tex("/scene/tex/stony_dirt_path_diff.jpg", 1) },
+          uGrassTex: { value: tex("/scene/tex/sparse_grass_diff.webp", 1) },
+          uDirtTex: { value: tex("/scene/tex/stony_dirt_path_diff.webp", 1) },
         },
         vertexShader: /* glsl */ `
           varying vec3 vWorld;
@@ -658,9 +658,9 @@ export function Rocks() {
     }
     g.computeVertexNormals();
     const loader = new THREE.TextureLoader();
-    const map = loader.load("/scene/tex/rock_face_diff.jpg");
+    const map = loader.load("/scene/tex/rock_face_diff.webp");
     map.colorSpace = THREE.SRGBColorSpace;
-    const nor = loader.load("/scene/tex/rock_face_nor.jpg");
+    const nor = loader.load("/scene/tex/rock_face_nor.webp");
     const m = new THREE.MeshStandardMaterial({ map, normalMap: nor, color: "#9a9c9c", roughness: 0.95 });
     const r = rng(311);
     const items: { x: number; z: number; s: number; ry: number }[] = [];

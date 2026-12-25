@@ -3,6 +3,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
+import { compileReady } from "../compile";
 import { postCtl } from "../Post";
 import { GLSL_NOISE } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
@@ -250,7 +251,7 @@ function useWarmWorld(cur: WorldId, props: WorldProps) {
           j.pending++;
           const done = () => void j.pending--;
           try {
-            gl.compileAsync(j.list![j.compiled++], camera, scene).then(done, done);
+            compileReady(gl, j.list![j.compiled++], camera, scene).then(done, done);
           } catch {
             done();
           }
