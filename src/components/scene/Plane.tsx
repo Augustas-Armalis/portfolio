@@ -748,9 +748,33 @@ export function Plane({
     const gk = opts.launching ? smooth01((st.t - 0.2) / 2.6) : 1;
     const hx = -Math.sin(st.yaw);
     const hz = -Math.cos(st.yaw);
+    // A gate in the foot of a mountain (the home forest's cave): flown at by hand, on a line that goes in at its opening,
+    // the mountain behind that opening is nothing to climb over. Read as land ahead, it lifted the nose from half a
+    // kilometre off, and whoever steered for the cave was carried over the top of it.
+    let mouth: { x: number; z: number; g: number } | null = null;
+    {
+      const gw = voyage.phase === "open" && !opts.launching ? gateAt(id) : null;
+      if (gw) {
+        const fx = -Math.sin(gw.yaw);
+        const fz = -Math.cos(gw.yaw);
+        const along = fx * (lx - gw.pos.x) + fz * (lz - gw.pos.z);
+        const into = fx * hx + fz * hz;
+        if (along < 2 && into > 0.5) {
+          const t = -along / into;
+          const aside = Math.abs(-fz * (lx + hx * t - gw.pos.x) + fx * (lz + hz * t - gw.pos.z));
+          const reach = (GATE_REACH[id] ?? openingReach(id))?.[0] ?? 19;
+          if (aside < reach + 5 + Math.min(20, -along * 0.06) && st.pos.y - gw.pos.y < 30 - along * 0.5) mouth = { x: fx, z: fz, g: gw.pos.y - 10 };
+        }
+      }
+    }
+    const inMouth = mouth ? gateAt(id)! : null;
+    const landAt = (x: number, z: number) => {
+      const g = ground(x, z);
+      return mouth && inMouth && mouth.x * (x - inMouth.pos.x) + mouth.z * (z - inMouth.pos.z) > -16 ? Math.min(g, mouth.g) : g;
+    };
     let g0 = ground(lx, lz);
-    let g1 = ground(lx + hx * st.speed * 0.9, lz + hz * st.speed * 0.9);
-    let g2 = ground(lx + hx * st.speed * 2.0, lz + hz * st.speed * 2.0);
+    let g1 = landAt(lx + hx * st.speed * 0.9, lz + hz * st.speed * 0.9);
+    let g2 = landAt(lx + hx * st.speed * 2.0, lz + hz * st.speed * 2.0);
     // A tunnel: where the way itself runs well under the surface of the land (a cave in a mountain: the funeral's, the
     // home forest's), the land over it is not what the plane must clear. Near such a part of the path the ground it reads
     // is the way's own, so it flies in under the rock instead of being lifted over the mountain (it was carried up
@@ -789,6 +813,11 @@ export function Plane({
       g1 = Math.min(g1, st.under);
       g2 = Math.min(g2, st.under);
     }
+    // (and in the mouth itself, wherever in its opening the plane goes in)
+    if (mouth && inMouth && mouth.x * (lx - inMouth.pos.x) + mouth.z * (lz - inMouth.pos.z) > -16) {
+      st.under = Math.min(st.under, mouth.g);
+      g0 = Math.min(g0, mouth.g);
+    }
     if (tunnel) {
       g0 = Math.min(g0, st.pos.y - 3);
       g1 = Math.min(g1, st.pos.y - 3);
@@ -811,7 +840,7 @@ export function Plane({
     if (id === "home" && gk > 0) {
       for (const t of FAR_LOOK) {
         const d = Math.max(30, st.speed * t);
-        const g = ground(lx + hx * d, lz + hz * d);
+        const g = landAt(lx + hx * d, lz + hz * d);
         const need = Math.atan2(g + 1.6 + d * 0.012 - st.pos.y, d);
         if (need > 0) pitchT = Math.max(pitchT, Math.min(0.82, need * 1.2) * gk);
         rise = Math.max(rise, g);

@@ -375,7 +375,7 @@ export default function FriendshipWorld({ props }: { props: WorldProps }) {
   });
   return (
     <>
-      <mesh geometry={b.cave} material={b.caveMat} renderOrder={-5} />
+      <mesh geometry={b.cave} material={b.caveMat} renderOrder={1} />
       {forest.trees.map((t, i) => (
         <primitive key={i} object={t} />
       ))}
