@@ -7,6 +7,7 @@ import { homeWater } from "../homeGround";
 import { airState, arrivalHours, mixSky, skyState, type Air, type SkyState } from "../sky";
 import { FRIEND_CANVAS, FRIEND_ENTRY, FRIEND_GATE, FRIEND_OBSTACLES, FRIEND_PATH, FRIEND_TERRAIN } from "./friendship/shape";
 import { funeralLand } from "./funeral/land";
+import { REX_AT, REX_CANVAS, REX_ENTRY, REX_GATE, REX_OBSTACLES, REX_PATH, REX_TERRAIN } from "./rex/shape";
 import { GROTTO } from "./sea/shape";
 import { FINALE_ENTRY, FINALE_GATE, FINALE_OPENING, FINALE_PATH, FINALE_TERRAIN } from "./seafinale/shape";
 import { SUN_CANVAS, SUN_ENTRY, SUN_GATE, SUN_OBSTACLES, SUN_PATH, SUN_SKY, SUN_TERRAIN } from "./sun/shape";
@@ -392,97 +393,21 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     music: "rex",
     place: "sea",
     air: AIR.rex,
-    fog: [0.00014, 0.002],
-    terrain: {
-      base: -7,
-      sines: [
-        [0.015, 0.009, 0.2, 0.8],
-        [-0.01, 0.019, 1.4, 0.6],
-      ],
-      bumps: [
-        [-111, 1366, 91, 14.5],
-        [-270, 1264, 85, 10.5],
-        [298, 1306, 99, 11],
-      ],
-      rim: [1, 2, 0],
-    },
+    fog: [0.00004, 0.0009],
+    // (three kilometres tall: how large he is, the islands, the way round him and the gate at his crown are all worked
+    // out together in rex/shape.ts)
+    terrain: REX_TERRAIN,
     water: 0,
-    centre: [0, -710],
-    radius: 2700,
-    ceil: 1500,
-    pace: 3.3,
-    entry: { x: 0, z: 1633, above: 22, yaw: 0 },
+    centre: [REX_AT.x, REX_AT.z],
+    radius: 4600,
+    ceil: 1700,
+    pace: 8,
+    entry: REX_ENTRY,
     // at the very top of him: the great arch that stands on his deck, before the crown
-    gate: { x: 0, z: -560, above: 1190, yaw: 0 },
-    // in low over the water for two kilometres, the whole of him standing in the haze ahead; past the painting to the
-    // altar and the blade of light; then twice round him, rising all the way, past the globe at his feet, his body and
-    // his shoulders, through the shells of his sky one after another; and over his brow, in at the front of his crown
-    path: [
-      [0, 1633, 22],
-      [8, 1480, 19],
-      [22, 1320, 18],
-      [36, 1160, 18],
-      [50, 850, 20],
-      [62, 540, 24],
-      [85, 230, 32],
-      [120, -30, 44],
-      [165, -190, 54],
-      [344, -281, 107],
-      [479, -432, 152],
-      [551, -622, 196],
-      [549, -828, 238],
-      [473, -1020, 278],
-      [332, -1173, 319],
-      [144, -1265, 358],
-      [-66, -1284, 397],
-      [-270, -1225, 435],
-      [-441, -1096, 473],
-      [-554, -912, 510],
-      [-593, -699, 548],
-      [-553, -484, 584],
-      [-437, -298, 621],
-      [-259, -169, 657],
-      [-47, -112, 693],
-      [172, -135, 729],
-      [368, -236, 765],
-      [514, -400, 800],
-      [591, -606, 836],
-      [589, -826, 871],
-      [507, -1030, 906],
-      [358, -1192, 941],
-      [160, -1288, 975],
-      [-59, -1307, 1010],
-      [-270, -1246, 1044],
-      [-445, -1112, 1078],
-      [-560, -925, 1112],
-      [-600, -709, 1146],
-      [-559, -493, 1180],
-      // the last turn is wide and out in the open (never over his crown), so that the plane, whatever its pace, has
-      // come round and is lined up before the long straight run in: a kilometre down the line of the gate, level, to
-      // the middle of the great arch that stands on his deck before the crown
-      [-596, -250, 1186],
-      [-600, 100, 1192],
-      [-585, 290, 1196],
-      [-540, 460, 1199],
-      [-450, 606, 1201],
-      [-318, 692, 1202],
-      [-170, 690, 1201],
-      [-52, 612, 1199],
-      [0, 480, 1197],
-      [0, 300, 1195],
-      [0, 100, 1193],
-      [0, -100, 1192],
-      [0, -300, 1191],
-      [0, -450, 1190],
-      [0, -560, 1190],
-      [0, -600, 1190],
-    ],
-    // the dark sphere and the king (worlds/Rex.tsx KS; the king's is as high as the deck of his head, so the way over it is clear)
-    obstacles: [
-      { x: 0, z: -710, r: 396, h: 396, bell: true },
-      { x: 0, z: -710, r: 298, h: 1100 },
-    ],
-    canvases: [{ painting: "rex", x: -102, z: 1366, yaw: 0.72 }],
+    gate: REX_GATE,
+    path: REX_PATH,
+    obstacles: [...REX_OBSTACLES],
+    canvases: [{ painting: "rex", x: REX_CANVAS.x, z: REX_CANVAS.z, yaw: REX_CANVAS.yaw }],
   },
   fairy: {
     id: "fairy",
