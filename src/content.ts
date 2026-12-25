@@ -570,7 +570,7 @@ const allTracks: Track[] = [
     durationLabel: "3:11",
     year: 2026,
     confirmed: true,
-    note: "Orchestral nocturne, his first release, August 2026",
+    note: "Orchestral nocturne, my first release, August 2026",
     youtube: "8Wnvs_JZqw8",
     spotify: "https://open.spotify.com/track/09ryPwNdhROHzMEDm7On7G",
   },

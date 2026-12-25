@@ -65,7 +65,7 @@ export const links: AppLink[] = [
     if (p) return { path, app, title: p.name, line: p.what ?? "", image: p.image };
     return { path, app, ...WORDS[app]! };
   }),
-  ...tracks.map((song): AppLink => ({ path: `music/${song.id}`, app: "records", song, title: song.title, line: `${song.note}, by ${song.artist}.`, image: song.cover })),
+  ...tracks.map((song): AppLink => ({ path: `music/${song.id}`, app: "records", song, title: song.title, line: `${song.note}.`, image: song.cover })),
 ];
 
 export const linkOf = (path: string) => links.find((l) => l.path === path) ?? null;

@@ -13,6 +13,7 @@ const find = async (params: Props["params"]) => linkOf((await params).path.join(
 
 const describe = (l: AppLink) => {
   const first = projects[l.app]?.story?.[0];
+  if (l.song) return `${l.title}, a piece of music by ${l.song.artist}. ${l.line}`;
   const text = first && l.line.length < 90 ? `${l.line} ${first}` : l.line;
   return text.length <= 160 ? text : `${text.slice(0, text.lastIndexOf(" ", 157))}…`;
 };
