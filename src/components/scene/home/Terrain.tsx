@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { HOME_GATE_Z } from "../flightPath";
-import { GLSL_NOISE, GLSL_PATH } from "../shared";
+import { GLSL_NOISE, GLSL_PATH, SNOW, winter } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
 import { GLSL_DESK_SHADOW } from "../World";
 import { GLSL_PATHS } from "./journey";
@@ -306,6 +306,7 @@ export function makeLandMaterial() {
           alb = mix(alb, fieldFar(alb, dist) * (1.0 + (streak + streak2 + streak3) * smoothstep(10.0, 40.0, dist)), grassK);
           }
         }
+        ${winter(`alb = mix(alb, ${SNOW}, (0.94 - 0.62 * onPath - 0.45 * sandK) * smoothstep(0.35, 0.75, N.y));`)}
         float sh = deskShadow(vWorld) * treeShade(vWorld) * cloudShade(vWorld);
         float ao = deskAO(vWorld) * (1.0 - 0.34 * smoothstep(0.0, 0.07, vCav)) * (1.0 + 0.08 * smoothstep(0.0, 0.06, -vCav));
         float ndl = max(dot(N, uKeyDir), 0.0);

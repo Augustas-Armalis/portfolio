@@ -20,7 +20,8 @@ import { drawRatio, dynamicScale, getQuality, getQualityChoice, lensOf, reportFr
 import { GLASS_SPRING, Glass, GlassStyles } from "./scene/Glass";
 import { DeskModel } from "./scene/glb";
 import { Flowers, Grass } from "./scene/Grass";
-import { CameraBody, Desk, Headphones, HeadphonesBlob, Monitor, Phone, setBlobStrength } from "./scene/models";
+import { CameraBody, Chair, Desk, Headphones, HeadphonesBlob, Monitor, Phone, setBlobStrength } from "./scene/models";
+import { HolidayCard, Snow } from "./scene/Christmas";
 import { ContactShadows } from "./scene/home/Contact";
 import { Clouds } from "./scene/home/Clouds";
 import { Butterflies, Flock, Motes, Skein } from "./scene/home/Life";
@@ -39,6 +40,7 @@ import { Reader, type ReaderApi, type ReaderInfo } from "./scene/Reader";
 import { SKETCH_OPEN_SHIFT, SketchbookLive, type SketchApi } from "./scene/Sketch";
 import {
   BOOT_T,
+  CHRISTMAS,
   DESK,
   LAYOUT,
   MONITOR,
@@ -84,6 +86,7 @@ type Input = { dx: number; dy: number; zoom: number; dragging: boolean; last: nu
 
 const DUR = { approach: 1.55, push: 1.05, hold: 0.12, wake: 2.3, wakeDelay: 0.35, focus: 1.15 };
 const FOG = 0.016;
+const WARM = new THREE.Color("#ffcf96"); // the light on the chair after dark (/christmas)
 // The arrival, in seconds from the moment the loader's line becomes the horizon. One unbroken descent:
 // the dark lifts on a view from a kilometre up, over the sea, level with the horizon (the loader's line IS that
 // horizon), the clouds below and the mountains' heads beyond them; the eye sinks into the cloud (white for a
@@ -1318,7 +1321,15 @@ function Scene({
     // as the day goes, the desk's own fill and the sky it mirrors go down with the field's light, so it stays IN the dusk
     // (while the sunset sky is what it mirrors: after dark it mirrors our own night sky, which is dark already)
     const dayK = s.elev < -3 ? 1 : 0.42 + 0.58 * THREE.MathUtils.smoothstep(s.elev, -3, 7);
-    if (fill.current) fill.current.intensity = (0.1 + s.amb.r * 0.6) * (0.4 + 0.6 * THREE.MathUtils.smoothstep(s.elev, -9, 6));
+    if (fill.current) {
+      fill.current.intensity = (0.1 + s.amb.r * 0.6) * (0.4 + 0.6 * THREE.MathUtils.smoothstep(s.elev, -9, 6));
+      // on /christmas there is no screen to light the plane after dark: a warm light stands in for it
+      if (CHRISTMAS && voyage.cur === "home") {
+        const dark = 1 - THREE.MathUtils.smoothstep(s.elev, -6, 4);
+        fill.current.color.set("#e6ebf3").lerp(WARM, dark);
+        fill.current.intensity += 1.7 * dark;
+      }
+    }
     scene.environmentIntensity = (s.elev >= 12 ? 0.9 : s.elev >= -3 ? 0.75 : 0.6) * (voyage.cur === "home" ? dayK : 1);
     const hdr = s.elev >= 12 ? "day" : s.elev >= -3 ? "sunset" : "night";
     if (s.label + hdr !== lastLabel.current) {
@@ -1772,13 +1783,13 @@ function Scene({
         <Reeds mobile={mobile} />
         {!mobile && q.effects > 0.5 && <LakeMirror quality={q.effects} />}
         <Grass mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} density={q.grass} />
-        <Flowers mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} />
+        {!CHRISTMAS && <Flowers mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} />}
         <Flock />
         <Props />
         <PropLights />
         {/* the opening flight: the town on the river, the old forest, the cave in the mountain (home/journey.ts) */}
         <Journey mobile={mobile} trees={q.trees} effects={q.effects} />
-        {q.effects > 0.2 && <Butterflies count={mobile ? 20 : 46} />}
+        {!CHRISTMAS && q.effects > 0.2 && <Butterflies count={mobile ? 20 : 46} />}
         <Skein />
       </HomeWorld>
       {/* the path of light, the gate, and whichever painted world the plane is in */}
@@ -1809,9 +1820,10 @@ function Scene({
 
       {/* the desk and the display are there from the first frame, the lock screen lit */}
       <Piece p={{ pos: [0, 0, 0], rot: 0 }} introAt={introAt} instant={instant} hoverable={false}>
-        <Desk />
+        {CHRISTMAS ? <Chair /> : <Desk />}
       </Piece>
-      <Piece
+      {CHRISTMAS && <Snow count={mobile || q.effects < 0.5 ? 900 : 2400} on={mode === "none" && stage.current !== "land"} />}
+      {!CHRISTMAS && <Piece
         p={{ pos: [0, 0, 0], rot: 0 }}
         settle={mobile ? undefined : displaySettle}
         onImpact={impact}
@@ -1831,8 +1843,8 @@ function Scene({
             <Monitor screenMat={screenMat} screenRef={screen} />
           </DeskModel>
         )}
-      </Piece>
-      {(Object.keys(settleOf) as ObjKind[]).map((kind) => {
+      </Piece>}
+      {(CHRISTMAS ? [] : (Object.keys(settleOf) as ObjKind[])).map((kind) => {
         const o = place(kind);
         return (
           <Piece
@@ -1858,7 +1870,7 @@ function Scene({
       </PlaneHover>
       <DeskDust apiRef={dust} />
       {q.effects > 0.2 && <ContactShadows />}
-      {idle && mode === "none" && <PlaneLabel spot={planeSpot} introAt={introAt} instant={instant} after={ARR + 2.2} />}
+      {!CHRISTMAS && idle && mode === "none" && <PlaneLabel spot={planeSpot} introAt={introAt} instant={instant} after={ARR + 2.2} />}
       <Post level={devPost ?? (mobile ? Math.min(1, lensOf(q)) : lensOf(q))} />
     </>
   );
@@ -1927,7 +1939,8 @@ function SkyEnvironment({ envSky }: { envSky: THREE.Material }) {
 // Pollen drifting in daylight, fireflies after dusk (see scene/home/Life: soft round motes that the scene can hide).
 function SkyLife({ reduced, amount }: { reduced: boolean; amount: number }) {
   const id = useWorld();
-  if (id !== "home") return null;
+  // (no pollen and no fireflies over snow)
+  if (id !== "home" || CHRISTMAS) return null;
   return <Motes count={Math.round(70 + 170 * amount)} still={reduced} />;
 }
 
@@ -1961,6 +1974,9 @@ export default function Room({
   const [mode, setMode] = useState<Mode>("none");
   const modeRef = useRef<Mode>("none");
   modeRef.current = mode;
+  // (/christmas: the button says "Fly again" once it has been flown)
+  const flown = useRef(false);
+  if (mode === "plane") flown.current = true;
   const [nav, setNav] = useState<"orbit" | "explore">("orbit");
   const navRef = useRef<{ explore: () => void; back: () => void } | null>(null);
   const [hours, setHours] = useState(() => clockHours());
@@ -2353,14 +2369,16 @@ export default function Room({
       />
 
       {/* the hint speaks of the desk: it steps aside while walking the field, and on a narrow window it keeps to the right, clear of the controls */}
-      <div className="pointer-events-none absolute inset-0 transition-opacity duration-500" style={{ opacity: idle && nav === "orbit" ? 1 : 0 }}>
+      {!CHRISTMAS && <div className="pointer-events-none absolute inset-0 transition-opacity duration-500" style={{ opacity: idle && nav === "orbit" ? 1 : 0 }}>
         <div className="absolute inset-x-0 bottom-8 flex justify-center px-4 sm:max-lg:justify-end">
           <Glass className="flex h-9 items-center gap-2 px-4 text-[13px] font-medium">
             <span>{introOff ? (isMobile ? "Tap the phone to power on" : "Click the display to power on") : isMobile ? "Tap the phone to start" : "Click the display to start"}</span>
             <span className="hidden text-white/65 md:inline">or try anything on the desk</span>
           </Glass>
         </div>
-      </div>
+      </div>}
+      {/* /christmas: the greeting, over the chair, whenever the plane is on it */}
+      <AnimatePresence>{CHRISTMAS && idle && <HolidayCard key="holiday" mobile={isMobile} again={flown.current} onBegin={() => enterRef.current?.("plane")} />}</AnimatePresence>
 
       <AnimatePresence>
         {revealed && introDone && active && mode === "none" && (stage === "idle" || stage === "unfocus") && (
@@ -2442,7 +2460,7 @@ export default function Room({
               startAmbience();
               setAmbienceMuted(!quiet);
             }}
-            {...(mode === "none" && (stage === "idle" || stage === "unfocus")
+            {...(!CHRISTMAS && mode === "none" && (stage === "idle" || stage === "unfocus")
               ? {
                   nav,
                   onNav: (n: "orbit" | "explore") => {

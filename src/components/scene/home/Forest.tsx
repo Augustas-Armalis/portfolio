@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { GLSL_NOISE } from "../shared";
+import { GLSL_NOISE, SNOW, winter } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
 import { GLSL_HOME_AIR, HLAKE, HOME_U, homeLand, timed, type HomeTree, type TreeKind } from "./land";
 import { FAR_KIND, VARIANTS, buildTree, makeFarTreeTexture, makeLeafTexture } from "./trees";
@@ -104,6 +104,7 @@ export function makeHomeTreeMaterial(leaves: THREE.Texture) {
           alb *= 0.8 + 0.4 * vnoise(vec2(atan(vLocal.z, vLocal.x) * 4.0, vLocal.y * 1.3));
           alb = mix(alb, vec3(dot(alb, vec3(0.33))), 0.25);
         }
+        ${winter(`alb = mix(alb * mix(vec3(1.0), vec3(0.7, 0.72, 0.8), fol), ${SNOW}, smoothstep(0.02, 0.6, n.y) * mix(0.35, 0.92, fol));`)}
         alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.5, 0.2))) * vec3(0.42, 0.56, 0.62), uNight * 0.7 * fol);
         float sunUp = smoothstep(-0.02, 0.08, uKeyDir.y);
         float ndl = dot(n, uKeyDir);
@@ -176,6 +177,7 @@ export function makeFarMaterial(sheet: THREE.Texture) {
         float ramp = 0.2 * smoothstep(0.14, 0.4, w) + 0.8 * smoothstep(0.46, 0.84, w);
         vec3 alb = mix(vLo, vHi, smoothstep(0.15, 0.85, up)) * (0.9 + 0.35 * up);
         alb = mix(vec3(0.16, 0.11, 0.075), alb, leafy);
+        ${winter(`alb = mix(alb * vec3(0.7, 0.72, 0.8), ${SNOW}, smoothstep(0.38, 0.8, up) * 0.88 * leafy);`)}
         alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.5, 0.2))) * vec3(0.42, 0.56, 0.62), uNight * 0.7);
         float cs = cloudShade(vRoot);
         // in a wood only the tops stand in the sun

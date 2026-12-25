@@ -13,7 +13,8 @@ import { BootVeil, Preloader, loader } from "./scene/Overlays";
 const Room = dynamic(() => import("./Room"), { ssr: false });
 if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") Object.assign(window, { __t: { boot: performance.now() } });
 
-export default function Experience() {
+// `christmas`: the holiday page, which is only ever the field and the flight (no OS behind it)
+export default function Experience({ christmas = false }: { christmas?: boolean }) {
   const phase = useOS((s) => s.phase);
   const user = useOS((s) => s.user);
   const isMobile = useOS((s) => s.isMobile);
@@ -40,18 +41,19 @@ export default function Experience() {
     const rm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setReduced(rm);
     // reduced motion: straight to the login, the 3D only loads after a Shut Down
-    if (rm) {
+    // (the holiday page is the flight itself, there is nothing else to go to: it opens, without the long descent)
+    if (rm && !christmas) {
       setLoaderOn(false);
       finishIntro();
     }
     return () => mq.removeEventListener("change", set);
-  }, [setMobile, finishIntro]);
+  }, [setMobile, finishIntro, christmas]);
 
   // Mount the 3D once it's first needed and keep it: it pauses (no frames)
   // while the OS is up, so Shut Down can power the same scene back down.
   useEffect(() => {
     if (reduced === null) return;
-    if (phase === "room" && !(reduced && first.current) && !roomOn) {
+    if (phase === "room" && (christmas || !(reduced && first.current)) && !roomOn) {
       // the scene loading for the first time after a Shut Down (reduced motion): a plain cover that fades
       if (!first.current) {
         loader.reset();
@@ -68,12 +70,12 @@ export default function Experience() {
   // (not behind the loader, where its 360 ms of script on a slowed machine landed in the middle of the scene being
   // made, and not during the descent: nine seconds after the loader has gone, in a quiet moment)
   useEffect(() => {
-    if (isMobile === null) return;
+    if (isMobile === null || christmas) return;
     if (phase !== "room") return warmShell(isMobile, true);
     if (loaderOn) return;
     const t = window.setTimeout(() => warmShell(isMobile), 9000);
     return () => window.clearTimeout(t);
-  }, [isMobile, phase, loaderOn]);
+  }, [isMobile, phase, loaderOn, christmas]);
 
   const handoff = useCallback(
     (t?: UserId) => {
@@ -89,7 +91,7 @@ export default function Experience() {
       // returns have the same root, so the loader is never mounted twice.
       <MotionConfig reducedMotion="user">
         <main className="fixed inset-0 bg-page">
-          <Preloader hideForReducedMotion />
+          <Preloader hideForReducedMotion={!christmas} />
         </main>
       </MotionConfig>
     );
@@ -98,7 +100,7 @@ export default function Experience() {
     <MotionConfig reducedMotion="user">
     <main className="fixed inset-0 overflow-hidden bg-page">
       {/* first child here and in the pre-hydration markup above, so it is one element throughout */}
-      {loaderOn && <Preloader hideForReducedMotion={!roomOn} />}
+      {loaderOn && <Preloader hideForReducedMotion={!roomOn && !christmas} />}
       {roomOn && (
         <Room active={phase === "room"} introOff={introOff} reduced={reduced} isMobile={isMobile} onHandoff={handoff} onSkip={() => finishIntro()} />
       )}

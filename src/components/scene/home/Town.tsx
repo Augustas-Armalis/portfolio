@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { GLSL_NOISE } from "../shared";
+import { GLSL_NOISE, SNOW, winter } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
 import { voyage } from "../worlds/voyage";
 import { farBlock, makeFarMaterial, makeHomeTreeMaterial } from "./Forest";
@@ -1082,6 +1082,7 @@ export function makeTownMaterial() {
           // far off a window is a darker patch of the wall
           alb *= 1.0 - 0.14 * (1.0 - mid) * (1.0 - step(hw.y, abs(vy - cy)));
         }
+        ${winter(`alb = mix(alb, ${SNOW}, smoothstep(0.3, 0.62, n.y) * 0.93);`)}
         float ndl = max(dot(n, uKeyDir), 0.0);
         float ao = mix(0.5, 1.0, smoothstep(0.0, 1.2, vAO)) * mix(0.72, 1.0, n.y * 0.5 + 0.5);
         vec3 col = alb * (uSkyCol * (0.55 + 0.45 * n.y) * ao + uKeyCol * ndl * 0.95 * cloudShade(vWorld) * sunUp * mix(0.75, 1.0, ao));

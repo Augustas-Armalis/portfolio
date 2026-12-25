@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { GLSL_NOISE } from "../shared";
+import { GLSL_NOISE, SNOW, winter } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
 import { MIRROR_LAYER } from "./Forest";
 import { GLSL_HOME_AIR, HLAKE, HOME_U, PLACES, SEA, landH, rng, timed } from "./land";
@@ -508,6 +508,7 @@ export function Props() {
           // the grain of the thing: boards, stone and plaster are never one flat tone
           float g = vnoise(vWorld.xz * 7.0 + vWorld.y * 5.0) * 0.6 + vnoise(vWorld.xy * 23.0 + vWorld.z * 17.0) * 0.4;
           vec3 alb = vCol * (0.82 + 0.36 * g);
+          ${winter(`alb = mix(alb, ${SNOW}, smoothstep(0.3, 0.62, n.y) * 0.92);`)}
           float sunUp = smoothstep(-0.02, 0.08, uKeyDir.y);
           float ndl = max(dot(n, uKeyDir), 0.0);
           // where it meets the ground it stands in its own shade, and under anything it is darker
