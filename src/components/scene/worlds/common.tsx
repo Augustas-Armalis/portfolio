@@ -45,7 +45,8 @@ export function useDisposable<T>(make: () => T, deps: unknown[]): T {
 // ---------- ground ----------
 export function Ground({ def, pal, mobile, size = 2400 }: { def: WorldDef; pal: GroundPalette; mobile: boolean; size?: number }) {
   const b = useDisposable(() => ({ geo: terrainGeometry(def.terrain!, size, mobile ? 150 : 250), mat: makeTerrainMaterial(def, pal) }), [def, mobile]);
-  return <mesh geometry={b.geo} material={b.mat} renderOrder={-5} />;
+  // (after what stands on it: a pixel of ground under a trunk or a wall is then never shaded)
+  return <mesh geometry={b.geo} material={b.mat} renderOrder={1} />;
 }
 
 // ---------- the far ground ----------
