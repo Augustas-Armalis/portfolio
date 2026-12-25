@@ -64,7 +64,7 @@ export default function Ciurlionis() {
               decoding="async"
               className="inset-0 -z-10 h-full w-full object-cover max-md:aspect-[4/3] md:absolute"
             />
-            <div aria-hidden className="absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,rgb(8_10_16/0.62)_0%,rgb(8_10_16/0.34)_34%,transparent_62%)] md:block" />
+            <div aria-hidden className="absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,rgb(8_10_16/0.72)_0%,rgb(8_10_16/0.46)_32%,transparent_62%)] md:block" />
             <div className="mx-auto w-full max-w-[1360px] px-5 pb-12 max-md:-mt-16 sm:px-10 md:pb-[clamp(36px,7vh,80px)]">
               <img
                 src={s.file}
