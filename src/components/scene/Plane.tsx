@@ -436,6 +436,7 @@ export function Plane({
     st.pos.copy(lp).add(originOf(id));
     st.yaw = yaw;
     st.pitch = st.roll = st.rollV = st.pitchV = st.yawR = st.yawRV = 0;
+    st.under = 1e9;
     st.pathI = 0;
     st.pathMax = 0;
     st.vPath = 1e9;
@@ -993,6 +994,7 @@ export function Plane({
     const o = originOf(to);
     const floor = groundAt(WORLDS[to], st.pos.x - o.x, st.pos.z - o.z) + 2;
     if (st.pos.y < floor) st.pos.y = floor;
+    st.under = 1e9;
     st.pathI = 0;
     st.pathMax = 0;
     st.vPath = 1e9;
@@ -1029,7 +1031,8 @@ export function Plane({
       st.speed = st.speedT = 0.6;
       st.t = 0;
       st.idle = 9;
-      st.pathI = 0;
+      st.under = 1e9;
+    st.pathI = 0;
       st.gateSide = -1;
     st.gateBack = false;
     st.gateWait = 0;
