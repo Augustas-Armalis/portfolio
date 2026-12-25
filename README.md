@@ -28,7 +28,7 @@ Asset credits are in [CREDITS.md](CREDITS.md).
 
 ### Wallpapers
 
-`src/wallpapers.ts` lists them. Those made from the site's own worlds are in `public/wallpapers/worlds/`: a still (`<id>.webp`, `<id>-phone.webp`) and a silent 11-second loop beside it (`.mp4`), with thumbnails in `public/wallpapers/thumbs/`. The still is always shown first; the loop loads only for the chosen wallpaper, once the desktop is up, and stops when a window fills the screen, the tab is hidden or motion is reduced (`Wallpaper.tsx`).
+`src/wallpapers.ts` lists them. Those made from the site's own worlds are in `public/wallpapers/worlds/`: a still (`<id>.webp`, `<id>-phone.webp`) and a silent 11-second loop beside it (`.mp4`), with thumbnails in `public/wallpapers/thumbs/`. The desktop loops are stored at 60 frames a second, each picture twice: with a slower loop and a film playing in an app, Chrome drops the whole page to 30. The still is always shown first; the loop loads only for the chosen wallpaper, once the desktop is up, and stops when a window fills the screen, the tab is hidden or motion is reduced (`Wallpaper.tsx`).
 
 ## Adding photos and films to the Gallery
 
