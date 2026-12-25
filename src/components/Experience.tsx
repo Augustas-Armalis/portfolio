@@ -3,10 +3,12 @@
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { UserId } from "@/content";
+import type { AppId, UserId } from "@/content";
+import { asked } from "@/links";
 import { useOS } from "@/store";
 import { MacShell, PhoneShell, warmShell } from "./Shells";
 import { BootVeil, Preloader, loader } from "./scene/Overlays";
+import { useAddress } from "./useAddress";
 
 // The loader is part of this component's own markup (it is in the static HTML
 // and paints before any script); the 3D arrives behind it as a separate chunk.
@@ -14,7 +16,9 @@ const Room = dynamic(() => import("./Room"), { ssr: false });
 if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") Object.assign(window, { __t: { boot: performance.now() } });
 
 // `christmas`: the holiday page, which is only ever the field and the flight (no OS behind it)
-export default function Experience({ christmas = false }: { christmas?: boolean }) {
+// `open`: the address names an app, so the desktop comes up at once with that app open; the field loads if they Shut Down
+type Open = { app: AppId; song?: string; wall: string; phoneWall: string };
+export default function Experience({ christmas = false, open }: { christmas?: boolean; open?: Open }) {
   const phase = useOS((s) => s.phase);
   const user = useOS((s) => s.user);
   const isMobile = useOS((s) => s.isMobile);
@@ -27,8 +31,10 @@ export default function Experience({ christmas = false }: { christmas?: boolean 
   // Until we know better the loader is up: a first visit opens on it. People
   // who prefer reduced motion never see it on arrival (CSS hides it before
   // hydration, then it is unmounted) and go straight to the login.
-  const [loaderOn, setLoaderOn] = useState(true);
+  const [loaderOn, setLoaderOn] = useState(!open);
   const first = useRef(true);
+
+  useAddress(!christmas, !!open);
 
   useEffect(() => {
     // a phone is a phone on its side too: narrow, or a touch screen that is short
@@ -42,11 +48,21 @@ export default function Experience({ christmas = false }: { christmas?: boolean 
     setReduced(rm);
     // reduced motion: straight to the login, the 3D only loads after a Shut Down
     // (the holiday page is the flight itself, there is nothing else to go to: it opens, without the long descent)
-    if (rm && !christmas) {
+    if (open) {
+      const os = useOS.getState();
+      asked.song = asked.open = open.song ?? null;
+      finishIntro("engineer");
+      if (force || mq.matches) os.openPhoneApp(open.app);
+      else {
+        useOS.setState({ windows: [] });
+        os.open(open.app);
+      }
+    } else if (rm && !christmas) {
       setLoaderOn(false);
       finishIntro();
     }
     return () => mq.removeEventListener("change", set);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setMobile, finishIntro, christmas]);
 
   // Mount the 3D once it's first needed and keep it: it pauses (no frames)
@@ -91,7 +107,7 @@ export default function Experience({ christmas = false }: { christmas?: boolean 
       // returns have the same root, so the loader is never mounted twice.
       <MotionConfig reducedMotion="user">
         <main className="fixed inset-0 bg-page">
-          <Preloader hideForReducedMotion={!christmas} />
+          {open ? <Wall open={open} /> : <Preloader hideForReducedMotion={!christmas} />}
         </main>
       </MotionConfig>
     );
@@ -99,6 +115,7 @@ export default function Experience({ christmas = false }: { christmas?: boolean 
   return (
     <MotionConfig reducedMotion="user">
     <main className="fixed inset-0 overflow-hidden bg-page">
+      {open && <Wall open={open} />}
       {/* first child here and in the pre-hydration markup above, so it is one element throughout */}
       {loaderOn && <Preloader hideForReducedMotion={!roomOn && !christmas} />}
       {roomOn && (
@@ -136,5 +153,15 @@ export default function Experience({ christmas = false }: { christmas?: boolean 
       {veil && <BootVeil onDone={() => setVeil(false)} />}
     </main>
     </MotionConfig>
+  );
+}
+
+// the desktop picture, painted before any script, so a link opens on the desktop and not on an empty page
+function Wall({ open }: { open: Open }) {
+  return (
+    <picture>
+      <source media="(max-width: 767px)" srcSet={open.phoneWall} />
+      <img src={open.wall} alt="" className="absolute inset-0 h-full w-full object-cover" />
+    </picture>
   );
 }

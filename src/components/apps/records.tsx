@@ -8,6 +8,7 @@ import { Sym } from "../symbols";
 import { createContext, useContext, useEffect, useState } from "react";
 import { music, playableTracks, tracks, type Track } from "@/content";
 import { Bars } from "../shell";
+import { asked } from "@/links";
 import { useOS } from "@/store";
 import { Btn, glass, List, ListRow, M, useChrome, usePhoneBack } from "../ui";
 import { trackOf, player, usePlayer } from "./player";
@@ -323,13 +324,20 @@ export function Records() {
   const { compact } = useChrome();
   const p = usePlayer();
   const cur = trackOf(p.id);
-  const [full, setFull] = useState(false);
+  // opened by an address that names a song: that song is on, not playing yet
+  const [named] = useState(() => tracks.find((t) => t.id === asked.open) ?? null);
+  const [full, setFull] = useState(!!named);
   const [queue, setQueue] = useState(false);
-  const [video, setVideo] = useState<Track | null>(null);
+  const [video, setVideo] = useState<Track | null>(named && !named.file ? named : null);
+  useEffect(() => {
+    asked.open = null;
+    if (named?.file) player.select(named.id);
+  }, [named]);
   const ctx = {
     video,
     back: () => setVideo(null),
     pick: (t: Track) => {
+      asked.song = t.id;
       if (t.file) {
         setVideo(null);
         player.toggle(t.id);

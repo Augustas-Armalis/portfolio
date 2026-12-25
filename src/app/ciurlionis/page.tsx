@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { painter, stories } from "@/ciurlionis";
 
 const SITE = "https://augustasarmalis.com";
-const TITLE = "Čiurlionis in 3D: ten paintings you can fly through";
+const TITLE = "Čiurlionio takais · Augustas Armalis";
 const DESCRIPTION = "Ten paintings by the Lithuanian painter and composer M. K. Čiurlionis, rebuilt as worlds you fly a paper plane through in the browser. By Augustas Armalis.";
 
 export const metadata: Metadata = {
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/ciurlionis/" },
   keywords: ["Čiurlionis", "M. K. Čiurlionis", "Ciurlionis", "Čiurlionis 3D", "Čiurlionio paveikslai", "Lithuanian art", "WebGL", "three.js", "Augustas Armalis"],
-  openGraph: { type: "article", url: "/ciurlionis/", title: TITLE, description: DESCRIPTION, images: [{ url: "/og-ciurlionis.jpg", width: 1200, height: 630, alt: "A paper plane flying toward the castle from Čiurlionis's Castle Fairy Tale" }] },
+  openGraph: { type: "article", url: "/ciurlionis/", title: TITLE, description: DESCRIPTION, images: [{ url: "/og-ciurlionis.jpg", width: 1200, height: 630, alt: "Čiurlionio takais, by Augustas Armalis: the painting Friendship beside the world made from it" }] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/og-ciurlionis.jpg"] },
 };
 
@@ -19,7 +19,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "CreativeWork",
   "@id": `${SITE}/ciurlionis/#work`,
-  name: "Path of Angels",
+  name: "Čiurlionio takais",
   url: `${SITE}/ciurlionis/`,
   description: DESCRIPTION,
   inLanguage: "en",
@@ -39,7 +39,12 @@ export default function Ciurlionis() {
           <a href="/" className="-m-2 p-2 underline-offset-4 hover:underline">Augustas Armalis</a>
           <a href="/?fly" className="-m-2 p-2 underline-offset-4 hover:underline">Fly it</a>
         </nav>
-        <h1 className="mt-[clamp(56px,14vh,150px)] max-w-[13ch] text-[clamp(42px,7.4vw,112px)] font-medium leading-[0.95] tracking-[-0.05em]">Ten paintings you can fly through</h1>
+        <h1 className="mt-[clamp(56px,14vh,150px)] max-w-[13ch] text-[clamp(42px,7.4vw,112px)] font-medium leading-[0.95] tracking-[-0.05em]"><span lang="lt">Čiurlionio takais</span></h1>
+        <p className="mt-[clamp(18px,3vh,32px)] text-[clamp(19px,1.7vw,26px)] leading-[1.25] tracking-[-0.02em]">
+          Augustas Armalis
+          <br />
+          <span className="text-[#f2f1ec]/70">Design engineer and founder</span>
+        </p>
         <div className="mt-[clamp(28px,5vh,56px)] grid gap-x-16 gap-y-5 text-[clamp(17px,1.35vw,20px)] leading-[1.5] text-[#f2f1ec]/80 md:grid-cols-2 lg:max-w-[1080px]">
           <p>
             {painter.name} ({painter.years}) was a Lithuanian painter and composer. Music came first for him, and it shows: he named his paintings sonatas, preludes and fugues. He was thirty-five when he died, and left around three hundred of them.
