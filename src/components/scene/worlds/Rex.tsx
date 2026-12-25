@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLSL_NOISE } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
 import { Halos, Mist, WorldBase, useDisposable, type WorldProps } from "./common";
@@ -10,7 +11,8 @@ import { GLSL_AIR, Kit, WORLD_U, haloGeometry, makeHaloMaterial, makePoints, mak
 import { Birds, GreatSun, type Flock } from "./life";
 import { ORIGIN, WORLDS, gateOf, heightAt, pathOf } from "./voyage";
 import { Kindling, cypressMesh, makeCrownMaterial, useDeepLens, type Crown, type Lamp } from "./fairy/shared";
-import { G, GATE_HALF, GATE_RISE, KS, Q, REX_AT, REX_ENTRY, REX_ISLES, REX_ROUND, SS, W } from "./rex/shape";
+import { G, GATE_HALF, GATE_RISE, KS, Q, REX_AT, REX_ENTRY, REX_ISLES, REX_KING, REX_ROUND, SS, W } from "./rex/shape";
+import { useRexLook } from "./rex/look";
 import { Comet } from "./stars/comet";
 import { buildAngels, type AngelSpot } from "../home/Angels";
 import { buildWisps, makeWispMaterial } from "./sea/water";
@@ -30,15 +32,14 @@ import { buildWisps, makeWispMaterial } from "./sea/water";
 
 const def = WORLDS.rex;
 // Three kilometres of him stand in one air. What is far above the eye goes up into the haze and what is far below it
-// goes down into it, so his head is never seen from his feet nor his feet from his head, and he is only ever met a
-// part at a time. (Everything of this world wears this air instead of the plain one: see `tall`.)
+// goes down into it: from the water his crown is still a crown, but it is a crown in the sky. (Everything of this world wears this air instead of the plain one: see `tall`.)
 const REX_AIR = GLSL_AIR.replace("float airAmt(vec3 wpos){", "float airPlain(vec3 wpos){").replace(
   "vec3 applyAir(",
   `float airAmt(vec3 w){
   float dy = w.y - cameraPosition.y;
   float up = max(dy - 420.0, 0.0) / 1250.0;
   float dn = max(-dy - 700.0, 0.0) / 1500.0;
-  float veil = max(0.95 * (1.0 - exp(-up * sqrt(up))), 0.8 * (1.0 - exp(-dn * sqrt(dn))));
+  float veil = max(0.27 * (1.0 - exp(-up * sqrt(up))), 0.8 * (1.0 - exp(-dn * sqrt(dn))));
   float a = airPlain(w);
   return a + (1.0 - a) * veil;
 }
@@ -67,37 +68,13 @@ const GILT: V3 = [0.95, 0.68, 0.36];
 const FIRE: V3 = [1.0, 0.6, 0.26];
 
 // the king's outline, as [radius, height above the water]
-const KING0: [number, number][] = [
-  [36, 34],
-  [47, 60],
-  [50, 66],
-  [50, 72],
-  [48, 74],
-  [48, 112],
-  [50, 114],
-  [50, 118],
-  [53, 121],
-  [59, 127],
-  [62, 138],
-  [62, 150],
-  [59, 159],
-  [53, 165],
-  [47, 168],
-  [42, 171],
-  [41, 176],
-  [41, 214],
-  [43, 217],
-  [48, 224],
-  [55, 229],
-  [56, 231],
-  [56, 236],
-  [52, 236],
-  [0.1, 236],
-];
+const KING0 = REX_KING;
 // his radius at a height (sketch units): for whatever is set on him
 const kingRad = (y: number) => (y < 119 ? 48.3 : y < 167 ? 49 + 13 * Math.sin(((y - 119) / 48) * Math.PI) : y < 216 ? 41.3 : 55);
 const KING = KING0.map(([r, y]): [number, number] => [r * KS, y * KS]);
 const DECK = 236 * KS;
+// (his face: this far to either hand of the front of his neck the stone is left bare for it, radians)
+const FACE = 0.76;
 // his half-width at a height, for the water's mirror of him
 const kingGLSL = `float kingR0(float y){ return y < 60.0 ? 0.0 : y < 119.0 ? 49.0 : y < 167.0 ? 49.0 + 13.0 * sin((y - 119.0) / 48.0 * 3.1416) : y < 222.0 ? 41.0 : y < 236.0 ? 55.0 : y < 258.0 ? 24.0 : 0.0; }
 float kingR(float y){ return kingR0(y / ${KS.toFixed(1)}) * ${KS.toFixed(1)}; }`;
@@ -148,6 +125,7 @@ vec3 stoneAlb(vec3 P, vec3 n, vec3 base){
       float pw = max(fwidth(along) * ${KS.toFixed(2)}, 0.15);
       float open = 1.0 - smoothstep(-pw, pw, hd);
       gLamp = room * open * (1.0 - smoothstep(0.55, 0.9, side < 0.5 ? 1.0 : 0.0)) * (0.55 + 0.45 * hash12(vec2(bi, row + 31.0))) * (1.0 - smoothstep(1400.0, 2600.0, dEye));
+      gLamp *= 1.0 - smoothstep(0.22, 0.42, abs(n.y)); // (in upright walls only)
       // (its reveal, cut into the stone, whether anyone is in or not)
       float jamb = (1.0 - smoothstep(0.0, 1.0 + pw, hd)) * (1.0 - open) * step(0.45, hash12(vec2(bi + 7.0, row * 1.7)));
       c *= 1.0 - 0.45 * jamb * fade;
@@ -244,7 +222,9 @@ function makeKingMaterial() {
         float u = abs(s);
         // the inner king: a body in two stages, two small towers and a crown
         float w = y < 132.0 ? 27.0 : 23.0;
-        float body = (1.0 - smoothstep(w - 0.5, w + 0.5, u)) * smoothstep(73.0, 74.0, y) * (1.0 - smoothstep(165.5, 166.5, y));
+        float soft = clamp(fwidth(s) * 1.5, 0.05, 0.5);
+        w += (vnoise(vec2(y * 1.7, 3.0)) - 0.5) * 0.5 + (vnoise(vec2(y * 9.0, 8.0)) - 0.5) * 0.16;
+        float body = (1.0 - smoothstep(w - soft, w + soft, u)) * smoothstep(73.0, 74.0, y) * (1.0 - smoothstep(165.5, 166.5, y));
         float tw = abs(u - 19.5);
         float tower = (1.0 - smoothstep(3.0, 3.6, tw)) * step(165.5, y) * (1.0 - smoothstep(-0.4, 0.4, y - 172.0 + max(tw - 0.4, 0.0) * 1.9 - 4.6));
         float zig = abs(fract(u * 0.36) - 0.5) * 2.0;
@@ -264,7 +244,10 @@ function makeKingMaterial() {
         inner *= 0.86 + hatch * 0.3;
         // (and close to, the same strokes again at the size of a hand's: metres, not his own great unit)
         inner *= 1.0 + (vnoise(vec2(arc, y * 0.08) * ${(KS * 0.2).toFixed(3)}) - 0.5) * 0.5 * (1.0 - smoothstep(200.0, 1000.0, length(vWorld - cameraPosition)));
-        vec3 dark = stoneAlb(L, n, vec3(0.052, 0.049, 0.036));
+        // (his face is a relief: its courses are laid as in the flat wall it was cut from, and do not run round its forms)
+        float onFace = step(0.0, L.z) * step(173.0, y) * step(y, 217.0) * (1.0 - smoothstep(30.0, 33.0, abs(atan(L.x, L.z)) * 41.0));
+        bool cut = onFace > 0.5;
+        vec3 dark = stoneAlb(cut ? vec3(atan(L.x, L.z) * 41.0, y, 41.0) : L, cut ? vec3(0.0, 0.0, 1.0) : n, vec3(0.052, 0.049, 0.036));
         // the deck: flagged in rings and spokes, a thread of gilt between
         float onDeck = smoothstep(0.88, 0.97, n.y) * step(234.0, y);
         float rr = length(L.xz);
@@ -277,16 +260,40 @@ function makeKingMaterial() {
         deck = mix(deck, vec3(0.95, 0.68, 0.36) * 0.5, max(ring * step(rr, 53.0), spoke) * (1.0 - smoothstep(0.1, 0.5, daa)));
         dark = mix(dark, deck, onDeck);
         vec3 alb = mix(dark, inner, m * (1.0 - onDeck));
+        // (his face is bare stone: the hollows of it hold shadow, its edges the light, and under each closed lid runs one
+        // thin line of lamps, the windows of a gallery)
+        gLamp *= 1.0 - onFace;
+        float slit = 0.0;
+        if (onFace > 0.0) {
+          vec2 fq = vec2(abs(atan(L.x, L.z)) * 41.0, y);
+          vec2 e = (fq - vec2(12.6, 203.6)) / vec2(11.0, 3.4);
+          float sh = 0.62 * (1.0 - smoothstep(0.3, 1.2, length(e)));
+          // under the nose, between the lips, under the lower lip
+          sh = max(sh, 0.5 * (1.0 - smoothstep(0.2, 1.1, length((fq - vec2(0.0, 185.9)) / vec2(7.0, 1.7)))));
+          float ym = 182.3 + 0.012 * fq.x * fq.x;
+          sh = max(sh, 0.8 * (1.0 - smoothstep(0.1, 0.55, abs(y - ym))) * (1.0 - smoothstep(7.5, 10.5, fq.x)));
+          sh = max(sh, 0.4 * (1.0 - smoothstep(0.2, 1.1, length((fq - vec2(0.0, 178.7)) / vec2(7.0, 1.3)))));
+          // the line where the lids meet, hanging a little
+          float yl = 198.3 + 0.028 * (fq.x - 12.8) * (fq.x - 12.8);
+          float lid = 1.0 - smoothstep(6.6, 7.6, abs(fq.x - 12.8));
+          sh = max(sh, 0.85 * (1.0 - smoothstep(0.15, 0.62, abs(y - yl))) * lid);
+          float fw = max(fwidth(y), 0.02);
+          slit = (1.0 - smoothstep(0.13, 0.13 + fw, abs(y - yl + 0.05))) * lid * mix(smoothstep(0.3, 0.36, abs(fract(fq.x * 1.7) - 0.5) + 0.12), 0.75, smoothstep(0.1, 0.4, fwidth(fq.x)));
+          alb *= 1.0 - sh * onFace;
+          alb *= 1.0 + 0.9 * onFace;
+        }
         // the foot of him stands in the shade of the water and of his own sphere
         float ao = mix(0.5, 1.0, smoothstep(30.0, 130.0, y));
         float lit = clamp(dot(n, uKeyDir) * 0.6 + 0.4, 0.0, 1.0);
         // (the key warms the faces turned to it; the shade side takes the cool of the sky)
         vec3 col = alb * (uSkyCol * (0.75 + 0.3 * n.y) * ao + vec3(0.02, 0.026, 0.045) + uKeyCol * lit * lit * 0.62 * mix(1.0, ao, 0.5));
+        // (the glow of the shells lies on his face, from high on one side: it is what models it)
+        col += alb * vec3(1.0, 0.78, 0.6) * onFace * (0.1 + 1.15 * pow(max(dot(n, normalize(vec3(-0.62, 0.5, 0.6))), 0.0), 1.6)) * mix(1.0, 0.6, uNight);
         // the inner king keeps a little light of his own, so he reads at dusk
         col += inner * m * 0.16 * glowK() * 2.0;
         // a thin warm line on the edge of the form against the sky, as he outlined things
         col += vec3(0.3, 0.2, 0.11) * pow(1.0 - abs(dot(n, V)), 4.0) * (1.0 - m) * 0.6;
-        col += vec3(1.0, 0.66, 0.32) * gLamp * (1.0 - onDeck) * 0.9;
+        col += vec3(1.0, 0.66, 0.32) * (gLamp * (1.0 - onDeck) * 0.9 + slit * 1.1);
         // he is so tall the air between the eye and his crown turns cool: far is hazier and bluer
         col = applyAir(col, vWorld);
         col = mix(col, uHorizon * vec3(0.62, 0.66, 0.92) + vec3(0.02, 0.025, 0.05), smoothstep(${(300 * W).toFixed(1)}, ${(2400 * W).toFixed(1)}, length(vWorld - cameraPosition)) * 0.45);
@@ -306,9 +313,9 @@ function makeShellMaterial(kind: 0 | 1 | 2) {
     depthWrite: false,
     side: THREE.BackSide,
     uniforms: { ...SKY_U, ...WORLD_U },
-    vertexShader: /* glsl */ `varying vec3 vLocal; varying vec3 vWorld; void main(){ vLocal = position; vWorld = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    vertexShader: /* glsl */ `varying vec3 vLocal; varying vec3 vWorld; varying vec2 vAxis; void main(){ vLocal = position; vAxis = modelMatrix[3].xz; vWorld = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vLocal; varying vec3 vWorld;
+      varying vec3 vLocal; varying vec3 vWorld; varying vec2 vAxis;
       ${GLSL_NOISE}
       ${GLSL_SKY}
       ${REX_AIR}
@@ -387,6 +394,12 @@ function makeShellMaterial(kind: 0 | 1 | 2) {
         float dist = length(vWorld - cameraPosition);
         // it thins to nothing where the plane goes through it, and its foot stands in the sea's mist
         float a = p.a * smoothstep(300.0, 2000.0, dist) * smoothstep(-2.0, 30.0, h) * (1.0 - airAmt(vWorld) * 0.55) * exp(-dist * uMist * 1.5) * (1.0 - smoothstep(${(2500 * W).toFixed(1)}, ${(2950 * W).toFixed(1)}, dist));
+        // (the near side of a shell never lies over him: from without, the sky opens round the king)
+        vec2 rd = vWorld.xz - cameraPosition.xz; float rl = max(length(rd), 1.0); rd /= rl;
+        float past = dot(vAxis - cameraPosition.xz, rd);
+        float miss = length(cameraPosition.xz + rd * past - vAxis);
+        a *= 1.0 - (1.0 - smoothstep(-400.0, 100.0, rl - past)) * (1.0 - smoothstep(${(64 * KS).toFixed(1)}, ${(150 * KS).toFixed(1)}, miss));
+        if (a < 0.004) discard;
         // atmospheric perspective at this size: the far shells go hazier and bluer, the near ones keep their paint
         vec3 c2 = applyAir(col, vWorld);
         c2 = mix(c2, uHorizon * vec3(0.6, 0.66, 0.95) + vec3(0.03, 0.035, 0.07), smoothstep(${(500 * W).toFixed(1)}, ${(2600 * W).toFixed(1)}, dist) * 0.6);
@@ -464,6 +477,7 @@ function makeCollarMaterial() {
         vec3 dv = cameraPosition - vWorld; float dist = length(dv);
         float graze = smoothstep(0.04, 0.42, dot(normalize(vN), dv / dist));
         float c = floor(vUv.y * 0.5); float v = vUv.y - c * 2.0;
+        if (c > 1.5) graze *= smoothstep(1.15, 1.7, abs(vUv.x)); // (none before his face)
         float shape = smoothstep(0.0, 0.42, v) * (1.0 - smoothstep(0.5, 1.0, v));
         float a = graze * shape * smoothstep(40.0, 330.0, dist);
         if (a < 0.01) discard;
@@ -578,6 +592,64 @@ function islesGeometry() {
 // how far from his axis the face of him is at a height, his buttresses and pilasters with him (u)
 const faceR = (y: number) => (y < 116 ? 52 : y < 172 ? kingRad(y) + 0.4 : y < 216 ? 43.1 : 56);
 
+// His face. The painting gives him none, only a crown and a dark height, so this is no portrait: it is a relief in the
+// stone of his neck, laid in the same courses, as the towers of the East have theirs: a broad calm face with its eyes
+// closed. How far the stone stands out of the wall at a place (u across from the middle, u up from the water).
+const bump = (a: number, b: number, p = 1) => Math.exp(-Math.pow(a * a + b * b, p));
+const ramp = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+function relief(x: number, y: number) {
+  const u = Math.abs(x);
+  const edge = (1 - ramp(22, 30.5, u)) * ramp(173, 180, y) * (1 - ramp(212, 216, y));
+  let h = 3.4 * edge;
+  // the brow, one long low arch to either hand
+  const yb = 206.6 + 2.2 * Math.sin((Math.min(u, 27) / 27) * Math.PI * 0.86);
+  h += 2.7 * Math.exp(-(((y - yb) / (y > yb ? 3.4 : 1.7)) ** 2)) * (1 - ramp(20, 28, u));
+  // the hollow of the eye, and the closed lid lying in it
+  h -= 3.7 * bump((u - 12.6) / 8.6, (y - 201.6) / 4.2, 1.4);
+  h += 3.0 * bump((u - 12.8) / 7.4, (y - 200.6) / 3.1, 1.5);
+  // the nose
+  const t = 1 - ramp(189, 208, y);
+  const nk = ramp(186.2, 188.4, y) * (1 - ramp(205, 211, y));
+  h += (1.8 + 5.4 * t) * nk * Math.exp(-((u / (2.1 + 2.3 * t * t)) ** 2));
+  h += 2.3 * bump((u - 4.9) / 2.1, (y - 189.3) / 1.9);
+  // the cheekbones, the hollows under them
+  h += 1.9 * bump((u - 17.5) / 7, (y - 194) / 3.6);
+  h -= 1.5 * bump((u - 17) / 6, (y - 185) / 5);
+  // the mouth: two full lips, closed, a little lifted at the ends
+  const ym = 182.3 + 0.012 * u * u;
+  h += 2.5 * Math.exp(-((u / 9) ** 4)) * (Math.exp(-(((y - ym - 1.35) / 1.15) ** 2)) + 1.1 * Math.exp(-(((y - ym + 1.45) / 1.35) ** 2)));
+  h += 2.4 * bump(u / 8, (y - 175.6) / 2.8);
+  return h * Math.min(1, edge * 3) - 0.8 * (1 - Math.min(1, edge * 3));
+}
+function faceGeometry(nx: number, ny: number) {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let j = 0; j <= ny; j++)
+    for (let i = 0; i <= nx; i++) {
+      // (closer set about the middle, where the nose and the lips are)
+      const q = (i / nx) * 2 - 1;
+      const x = 31 * (0.72 * q + 0.28 * q * q * q);
+      const y = 173 + (43 * j) / ny;
+      const a = x / 41;
+      const d = (41 + relief(x, y)) * KS;
+      pos.push(Math.sin(a) * d, y * KS, Math.cos(a) * d);
+    }
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const q = j * (nx + 1) + i;
+      idx.push(q, q + 1, q + nx + 1, q + 1, q + nx + 2, q + nx + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
 // The whole of him, made part by part with a pause after each, so that it can be made a little a frame under the
 // closed cloud (worlds/Worlds.tsx hands prepareRex to the plane) instead of all at once in one long frame.
 function* rexSteps(props: WorldProps) {
@@ -620,13 +692,14 @@ function* rexSteps(props: WorldProps) {
     for (let i = 0; i < nM; i++) {
       const a = ((i + 0.5) / nM) * Math.PI * 2;
       k.box(5.2, 9, 4, [X + Math.sin(a) * 55.4 * KS, DECK + 4.4, Z + Math.cos(a) * 55.4 * KS], DARK, { top: DARK_TOP, rot: [0, a, 0] });
-      if (i % 3 === 0) k.box(5.0, 8, 4, [X + Math.sin(a) * 24.4 * KS, DECK + 6.5 * KS + 8, Z + Math.cos(a) * 24.4 * KS], DARK, { top: DARK_TOP, rot: [0, a, 0] });
+      if (i % 3 === 0) k.box(5.0, 8, 4, [X + Math.sin(a) * 24.4 * KS, DECK + 14 * KS + 4, Z + Math.cos(a) * 24.4 * KS], DARK, { top: DARK_TOP, rot: [0, a, 0] });
     }
     // storeys: a walk round him every fifty metres or so, a coping that stands out of the wall and throws its line
     for (let yy = 70.2; yy < 215; yy += props.mobile ? 8.4 : 4.2) {
       if (yy > 164 && yy < 172) continue;
       const rad = kingRad(yy) * KS;
-      k.lathe([[rad - 6, yy * KS - 5], [rad + 5, yy * KS], [rad + 5, yy * KS + 2.4], [rad - 6, yy * KS + 2.6]], [X, 0, Z], DARK_TOP, { seg: props.mobile ? 48 : 88 });
+      const open = yy > 172 ? FACE : 0;
+      k.add(new THREE.LatheGeometry([[rad - 6, yy * KS - 5], [rad + 5, yy * KS], [rad + 5, yy * KS + 2.4], [rad - 6, yy * KS + 2.6]].map(([a, h]) => new THREE.Vector2(a, h)), props.mobile ? 44 : 72, open, Math.PI * 2 - 2 * open), [X, 0, Z], DARK_TOP);
     }
     // watchers on his brow and his shoulders: the home forest's angels (robes that go to mist, wings that breathe), turned
     // outward, no larger than they were when he was a third of this; and two greater ones guarding the arch
@@ -646,7 +719,7 @@ function* rexSteps(props: WorldProps) {
     }
     // and all the way up beside the way round him, balconies on corbels out of the wall, one over another as the plane
     // climbs: on each an angel looking out, a tree or two, and a lamp
-    const nB = props.mobile ? 8 : 19;
+    const nB = props.mobile ? 8 : 18;
     for (let i = 0; i < nB; i++) {
       const [a, , y0] = REX_ROUND[Math.round(((i + 0.35) / nB) * (REX_ROUND.length - 1))];
       const y = y0 - 0.6;
@@ -703,11 +776,12 @@ function* rexSteps(props: WorldProps) {
       const a = (i / 8) * Math.PI * 2 + Math.PI / 2;
       if (i === 6) continue; // (the one at the front: the way over his brow)
       const big = i % 4 === 0 ? 1.5 : 1;
-      const p: V3 = [X + Math.sin(a) * 51 * KS, DECK, Z + Math.cos(a) * 51 * KS];
-      k.add(new THREE.CylinderGeometry(3.4 * KS * big, 3.9 * KS * big, 20 * KS * big, 12), [p[0], p[1] + 2 * KS * big, p[2]], DARK, { top: DARK_TOP });
-      k.add(new THREE.CylinderGeometry(4.3 * KS * big, 3.4 * KS * big, 2 * KS, 12), [p[0], p[1] + (12 * big + 1) * KS, p[2]], DARK_TOP);
-      k.add(new THREE.ConeGeometry(4.6 * KS * big, 13 * KS * big, 12), [p[0], p[1] + (12 * big + 2 + 6.5 * big) * KS, p[2]], DARK, { top: [0.5, 0.36, 0.22] });
-      for (let j = 0; j < 3; j++) k.box(0.5 * KS, 1.6 * KS, 0.3, [p[0] + Math.sin(a) * 3.7 * KS * big, p[1] + (3 + j * 3) * KS * big, p[2] + Math.cos(a) * 3.7 * KS * big], [1, 0.74, 0.4], { glow: 1.3, rot: [0, a, 0] });
+      const hi = i % 4 === 0 ? 2.2 : 1.35; // (tall enough to stand up over the edge of his brow for whoever looks from the water)
+      const p: V3 = [X + Math.sin(a) * (54 - 4 * big) * KS, DECK, Z + Math.cos(a) * (54 - 4 * big) * KS];
+      k.add(new THREE.CylinderGeometry(3.4 * KS * big, 3.9 * KS * big, 13 * KS * hi, 12), [p[0], p[1] + 5.5 * KS * hi, p[2]], DARK, { top: DARK_TOP });
+      k.add(new THREE.CylinderGeometry(4.3 * KS * big, 3.4 * KS * big, 2 * KS, 12), [p[0], p[1] + (12 * hi + 1) * KS, p[2]], DARK_TOP);
+      k.add(new THREE.ConeGeometry(4.6 * KS * big, 13 * KS * hi, 12), [p[0], p[1] + (12 * hi + 2 + 6.5 * hi) * KS, p[2]], DARK, { top: [0.5, 0.36, 0.22] });
+      for (let j = 0; j < 3; j++) k.box(0.5 * KS, 1.6 * KS, 0.3, [p[0] + Math.sin(a) * 3.7 * KS * big, p[1] + (3 + j * 3) * KS * hi, p[2] + Math.cos(a) * 3.7 * KS * big], [1, 0.74, 0.4], { glow: 1.3, rot: [0, a, 0] });
     }
 
     // the great arch: it stands on his deck before the crown, a lancet of dressed stone as wide as the crown itself,
@@ -753,21 +827,21 @@ function* rexSteps(props: WorldProps) {
       const cs = Math.cos(a);
       k.box(7 * KS, 50 * KS, 5 * KS, [X + sn * 49.5 * KS, 91 * KS, Z + cs * 49.5 * KS], DARK, { top: DARK_TOP, rot: [0, a, 0] });
       k.add(new THREE.ConeGeometry(3.4 * KS, 12 * KS, 4), [X + sn * 50.5 * KS, 122 * KS, Z + cs * 50.5 * KS], DARK_TOP, { rot: [0, a + Math.PI / 4, 0], flat: true });
-      k.box(4 * KS, 40 * KS, 3 * KS, [X + sn * 41.6 * KS, 195 * KS, Z + cs * 41.6 * KS], DARK, { top: DARK_TOP, rot: [0, a, 0] });
+      if (i !== 0 && i !== 11) k.box(4 * KS, 40 * KS, 3 * KS, [X + sn * 41.6 * KS, 195 * KS, Z + cs * 41.6 * KS], DARK, { top: DARK_TOP, rot: [0, a, 0] });
       // a tall lit lancet between each pair of pilasters
       const a2 = (i / 12) * Math.PI * 2;
-      k.box(1.3 * KS, 16 * KS, 0.4, [X + Math.sin(a2) * 41.5 * KS, 198 * KS, Z + Math.cos(a2) * 41.5 * KS], [1, 0.72, 0.4], { glow: 0.9, rot: [0, a2, 0] });
+      if (i > 1 && i < 11) k.box(1.3 * KS, 16 * KS, 0.4, [X + Math.sin(a2) * 41.5 * KS, 198 * KS, Z + Math.cos(a2) * 41.5 * KS], [1, 0.72, 0.4], { glow: 0.9, rot: [0, a2, 0] });
     }
-    k.add(new THREE.CylinderGeometry(24.5 * KS, 23.5 * KS, 7 * KS, 36, 1, true), [X, DECK + 3.5 * KS, Z], DARK, { top: DARK_TOP });
-    k.add(new THREE.TorusGeometry(24.2 * KS, 0.35 * KS, 6, 96), [X, DECK + 6.6 * KS, Z], GILT, { glow: 0.9, rot: [Math.PI / 2, 0, 0] });
+    k.add(new THREE.CylinderGeometry(24.5 * KS, 23.5 * KS, 14 * KS, 36, 1, true), [X, DECK + 7 * KS, Z], DARK, { top: DARK_TOP });
+    k.add(new THREE.TorusGeometry(24.2 * KS, 0.35 * KS, 6, 96), [X, DECK + 13.4 * KS, Z], GILT, { glow: 0.9, rot: [Math.PI / 2, 0, 0] });
     const nP = 28;
     for (let i = 0; i < nP; i++) {
       const a = (i / nP) * Math.PI * 2;
       // (the front of the crown stands open: the way on goes in there)
       if (Math.min(a, Math.PI * 2 - a) < 0.7) continue;
       const tall = i % 2 === 0;
-      k.add(new THREE.ConeGeometry(1.7 * KS, (tall ? 22 : 13) * KS, 4), [X + Math.sin(a) * 23.6 * KS, DECK + (7 + (tall ? 11 : 6.5)) * KS, Z + Math.cos(a) * 23.6 * KS], DARK, { top: [0.9, 0.62, 0.32], glow: 0.12, rot: [0, a + Math.PI / 4, 0], flat: true });
-      if (tall) halos.push({ p: [X + Math.sin(a) * 23.6 * KS, DECK + 29.4 * KS, Z + Math.cos(a) * 23.6 * KS], size: 2.2 * KS, col: [1, 0.82, 0.56], k: 0.8 });
+      k.add(new THREE.ConeGeometry(3.1 * KS, (tall ? 54 : 32) * KS, 4), [X + Math.sin(a) * 23.6 * KS, DECK + (14 + (tall ? 27 : 16)) * KS, Z + Math.cos(a) * 23.6 * KS], [0.03, 0.024, 0.024], { top: [0.95, 0.66, 0.34], glow: 0.3, rot: [0, a + Math.PI / 4, 0], flat: true });
+      if (tall) halos.push({ p: [X + Math.sin(a) * 23.6 * KS, DECK + 68.4 * KS, Z + Math.cos(a) * 23.6 * KS], size: 4.4 * KS, col: [1, 0.82, 0.56], k: 0.8 });
     }
     glows.push({ p: [X, DECK + 9 * KS, Z], size: 78 * KS, col: [0.9, 0.6, 0.32], k: 0.2 });
     for (const sx of [-1, 1]) {
@@ -775,7 +849,7 @@ function* rexSteps(props: WorldProps) {
       for (let j = 0; j < 9; j++) {
         const a = (j / 9) * Math.PI * 2;
         const tall = j % 3 === 0;
-        k.add(new THREE.ConeGeometry(1.5 * KS, (tall ? 13 : 8.5) * KS, 4), [cx + Math.sin(a) * 5.6 * KS, DECK + (tall ? 6.5 : 4.25) * KS, Z + Math.cos(a) * 5.6 * KS], [0.92, 0.8, 0.66], { glow: 0.5, top: [1, 0.9, 0.76], flat: true });
+        k.add(new THREE.ConeGeometry(2.1 * KS, (tall ? 50 : 34) * KS, 4), [cx + Math.sin(a) * 5.6 * KS, DECK + (tall ? 25 : 17) * KS, Z + Math.cos(a) * 5.6 * KS], [0.92, 0.8, 0.66], { glow: 0.5, top: [1, 0.9, 0.76], flat: true });
       }
       glows.push({ p: [cx, DECK + 7 * KS, Z], size: 36 * KS, col: [1, 0.76, 0.5], k: 0.3 });
     }
@@ -889,6 +963,8 @@ function* rexSteps(props: WorldProps) {
         const z = Z + Math.cos(a) * d;
         const yy = y + (r() - 0.5) * 16 * KS;
         const ww = w * (0.6 + r() * 0.8);
+        // (nor before him: from the way in the whole of him is seen clear, and his face from the bow before it)
+        if (z - Z > 0 && Math.abs(x - X) < 78 * KS + ww * 0.5 && yy > 80 * KS) continue;
         if (nearPath(x, yy, z) < ww * 0.45 + 200) continue;
         clouds.push({ p: [x, yy, z], w: ww, h: ww * (0.13 + r() * 0.07), seed: r() });
       }
@@ -904,7 +980,8 @@ function* rexSteps(props: WorldProps) {
         const yy = y / KS;
         const rad = kingRad(yy) * KS + 1.2;
         const a = Math.floor(q() * 300) * ((Math.PI * 2) / 300) + (row % 2) * 0.01;
-        return [X + Math.sin(a) * rad, y, Z + Math.cos(a) * rad, 0.5 + q() * 1.3];
+        const bare = yy > 173 && Math.min(a, Math.PI * 2 - a) < FACE ? 0.5 : 1; // (none in his face)
+        return [X + Math.sin(a) * rad * bare, y, Z + Math.cos(a) * rad * bare, 0.5 + q() * 1.3];
       },
       77,
     );
@@ -933,10 +1010,15 @@ function* rexSteps(props: WorldProps) {
     const winged: Flock[] = [ring(243, 62, 22, 5, 20, 3), ring(262, 40, 16, 5.5, 20, 4)];
 
     const lights = [new THREE.Vector3(X, 30 * KS, bz)];
-    const king = new THREE.LatheGeometry(
+    const body = new THREE.LatheGeometry(
       KING.map(([rr, y]) => new THREE.Vector2(rr, y)),
       props.mobile ? 56 : 112,
     );
+    body.deleteAttribute("uv");
+    const visage = faceGeometry(props.mobile ? 40 : 66, props.mobile ? 40 : 62);
+    const king = mergeGeometries([body, visage])!;
+    body.dispose();
+    visage.dispose();
     const shells = SHELLS.map((R) => new THREE.SphereGeometry(R, props.mobile ? 64 : 96, props.mobile ? 20 : 30, 0, Math.PI * 2, 0, Math.acos(DROP / R) + 0.06));
     // the way in is framed: dark crags stand out of the water off the islands on either hand, near and in shade, forty
     // metres of rock and no more
@@ -1072,6 +1154,7 @@ function buildRex(props: WorldProps): RexBuilt {
 export default function RexWorld({ props }: { props: WorldProps }) {
   // (the near plane at arm's length while this world is flown: far surfaces do not shimmer)
   useDeepLens("rex");
+  useRexLook();
   const comets = useRef<THREE.Group>(null);
   const sky = useRef<THREE.Group>(null);
   // (the great sun hangs at 2400 m, which in this world is nearer than he is: it is hung out past him, the same size)
