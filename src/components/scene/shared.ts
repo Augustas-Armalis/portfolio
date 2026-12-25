@@ -118,7 +118,7 @@ export type RigCfg = {
   rMax: number;
 };
 const RIG_CHAIR: Record<"desktop" | "mobile", RigCfg> = {
-  desktop: { target: [0, 0.9, 0], az: 0.52, pol: 1.44, r: 2.75, fov: 36, azMin: -1.2, azMax: 1.2, polMin: 1.12, polMax: 1.5, rMin: 1.6, rMax: 3.4 },
+  desktop: { target: [0, 0.84, 0], az: 0.52, pol: 1.44, r: 2.75, fov: 36, azMin: -1.2, azMax: 1.2, polMin: 1.12, polMax: 1.5, rMin: 1.6, rMax: 3.4 },
   mobile: { target: [0, 0.98, 0], az: 0.42, pol: 1.4, r: 2.35, fov: 50, azMin: -1.1, azMax: 1.1, polMin: 1.0, polMax: 1.47, rMin: 1.2, rMax: 2.7 },
 };
 export const RIG: Record<"desktop" | "mobile", RigCfg> = CHRISTMAS ? RIG_CHAIR : {

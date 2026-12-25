@@ -71,6 +71,13 @@ export const player = {
     }
     void el.play().catch(() => {});
   },
+  // put a song on without playing it (an address that names it)
+  select(id: string) {
+    const t = trackOf(id);
+    if (!t?.file || pstate.id) return;
+    audioEl().src = t.file;
+    pset({ id, t: 0, dur: t.duration });
+  },
   toggle(id?: string) {
     const el = audioEl();
     const target = id ?? pstate.id ?? tracks[0]?.id;

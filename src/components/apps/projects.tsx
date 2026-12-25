@@ -27,7 +27,7 @@ const eyebrowOf = (id: AppId, p: Project) => {
 const isTall = (src: string) => /phone/.test(src);
 
 // a picture's shape on the page: a phone screen tall, the Contles photographs 4:3, a screen 16:10
-const aspectOf = (src: string) => (isTall(src) ? "aspect-[390/844]" : src.includes("contles") ? "aspect-[4/3]" : "aspect-[16/10]");
+const aspectOf = (src: string) => (isTall(src) ? "aspect-[390/844]" : src.startsWith("/img/p/contles") ? "aspect-[4/3]" : "aspect-[16/10]");
 // a picture the media pipeline made carries a 24 px copy: shown blurred until it is in
 const blurOf = (src: string) => {
   const ph = copiesOf(src)?.placeholder;
@@ -48,6 +48,71 @@ function Pic({ src, name, className, eager }: { src: string; name: string; class
       {...dragFile(name, src)}
       className={`block w-full object-cover object-top transition-opacity duration-300 ${on ? "opacity-100" : "opacity-0"} ${className}`}
     />
+  );
+}
+
+// A studio's clients: a card with the case study's cover for those that have one, then every other client in a row with
+// what was done for it. A client with a case study opens it.
+function Clients({ list }: { list: NonNullable<Project["clients"]> }) {
+  const { compact } = useChrome();
+  const openLink = useOpenLink();
+  const cards = list.filter((c) => c.cover);
+  const rows = list.filter((c) => !c.cover);
+  const more = (
+    <span className="t-foot mt-2 inline-flex items-center gap-0.5 text-[var(--accent-text)]">
+      Case study
+      <Sym icon={ArrowUpRight} size={12} weight="medium" />
+    </span>
+  );
+  return (
+    <section className={`${compact ? "px-5" : "px-10 @max-[559px]:px-6"} pt-8`}>
+      <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">Client work</h2>
+      <div className={`mt-3 grid gap-x-5 gap-y-7 ${compact ? "" : "grid-cols-2 @max-[559px]:grid-cols-1"}`}>
+        {cards.map((c) => (
+          <button type="button" key={c.name} onClick={() => c.href && openLink(c.href)} className="press flex flex-col items-start text-left">
+            <span className="sq-card block w-full overflow-hidden rounded-[14px] bg-[var(--fill-2)] bg-cover bg-center shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)]" style={blurOf(c.cover!)} data-sq="">
+              <Pic src={copiesOf(c.cover!)?.viewer ?? c.cover!} name={c.name} className="aspect-[1200/630]" />
+            </span>
+            <span className={`mt-3 block text-ink ${compact ? "t-headline" : "text-[15px] font-semibold"}`}>{c.name}</span>
+            <span className="t-sub mt-1 block text-[var(--label-2)] [text-wrap:pretty]">{c.body}</span>
+            {c.quote && (
+              <span className="t-sub mt-2.5 block border-l-2 border-[var(--separator-opaque)] pl-3 text-ink [text-wrap:pretty]">
+                &ldquo;{c.quote.text}&rdquo;
+                <span className="t-foot mt-0.5 block text-[var(--label-2)]">{c.quote.by}</span>
+              </span>
+            )}
+            {c.href && more}
+          </button>
+        ))}
+      </div>
+      <ul className="mt-6">
+        {rows.map((c) => {
+          const inner = (
+            <>
+              <span className={`t-sub shrink-0 font-semibold text-ink ${compact ? "" : "w-[132px] @max-[559px]:w-auto"}`}>
+                {c.name}
+                {c.soon && <span className="t-foot block font-normal text-[var(--label-2)]">Coming soon</span>}
+              </span>
+              <span className="t-sub min-w-0 flex-1 text-[var(--label-2)] [text-wrap:pretty]">{c.body}</span>
+              {/* the arrow's column is kept in every row, so the lines all break at the same width */}
+              <span className="absolute right-0 top-3 text-[var(--accent-text)]">{c.href && <Sym icon={ArrowUpRight} size={14} weight="medium" />}</span>
+            </>
+          );
+          const row = `relative flex w-full gap-x-5 gap-y-0.5 py-3 pr-7 text-left ${compact ? "flex-col" : "@max-[559px]:flex-col"}`;
+          return (
+            <li key={c.name} className="shadow-[inset_0_0.5px_0_var(--separator-opaque)]">
+              {c.href ? (
+                <button type="button" onClick={() => openLink(c.href!)} aria-label={`${c.name}, case study`} className={`press ${row}`}>
+                  {inner}
+                </button>
+              ) : (
+                <div className={row}>{inner}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -100,18 +165,22 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
           <button type="button" onClick={() => setLook(0)} aria-label={`${p.name}, picture 1`} className="press sq-card block w-full overflow-hidden rounded-[18px] bg-[var(--fill-2)] bg-cover bg-center shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)]" style={blurOf(pics[0])} data-sq="">
             <Pic src={pics[0]} eager name={`${p.name} 1`} className={aspectOf(pics[0])} />
           </button>
-          <div className={`mt-3 ${compact ? "-mx-5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-5 px-5 pb-1 [scrollbar-width:none]" : "grid grid-cols-4 gap-3 @max-[559px]:grid-cols-2"}`}>
+          <div className={`mt-3 ${compact && pics.length > 3 ? "-mx-5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-5 px-5 pb-1 [scrollbar-width:none]" : "grid gap-3 [grid-template-columns:repeat(var(--thumbs),minmax(0,1fr))] @max-[559px]:grid-cols-2"}`}
+            // two or three fill the row; more stand four to a row
+            style={{ "--thumbs": Math.min(4, pics.length - 1) } as React.CSSProperties}
+          >
             {pics.slice(1).map((src, k) => (
+              // on the phone the row scrolls, so every picture in it takes the first one's shape
               <button
                 type="button"
                 key={src}
                 onClick={() => setLook(k + 1)}
                 aria-label={`${p.name}, picture ${k + 2}`}
-                className={`press lift sq-card overflow-hidden rounded-[12px] bg-[var(--fill-2)] bg-cover bg-center shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)] ${compact ? "w-[44%] shrink-0 snap-start" : ""}`}
+                className={`press lift sq-card overflow-hidden rounded-[12px] bg-[var(--fill-2)] bg-cover bg-center shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)] ${compact && pics.length > 3 ? "w-[44%] shrink-0 snap-start" : ""}`}
                 style={blurOf(src)}
                 data-sq=""
               >
-                <Pic src={copiesOf(src)?.grid ?? src} name={`${p.name} ${k + 2}`} className={aspectOf(src)} />
+                <Pic src={copiesOf(src)?.grid ?? src} name={`${p.name} ${k + 2}`} className={aspectOf(compact ? pics[1] : src)} />
               </button>
             ))}
           </div>
@@ -153,6 +222,7 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
           </div>
         </section>
       )}
+      {p.clients && <Clients list={p.clients} />}
       {p.repo && <RepoFiles repo={p.repo} />}
       {info.length > 0 && (
         <section className={`${pad} pt-8`}>

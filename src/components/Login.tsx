@@ -19,7 +19,7 @@ import { useClock, useDate } from "./useClock";
 // to blur until the fade ends: the widgets would sit flat and dark, then snap to glass.
 const latest = timeline[timeline.length - 1];
 const LOCK_WIDGETS = [
-  { k: "Working on", v: mainWork.name, s: mainWork.role ?? "" },
+  { k: "Working on", v: mainWork.name, s: "With a team of three" },
   { k: "Latest", v: latest.title, s: latest.when },
 ];
 type FaceMode = "in" | "out";

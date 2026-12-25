@@ -63,7 +63,7 @@ export function Resume() {
             <h3 className={head}>{sec.title}</h3>
             {sec.rows.map((r) => (
               <div key={r.org + r.title} className="mt-3.5 flex gap-4 text-[13px] leading-[1.45] max-[520px]:flex-col max-[520px]:gap-0.5">
-                <span className="w-24 shrink-0 tabular-nums text-ink-3">{r.when}</span>
+                <span className="w-[136px] shrink-0 max-[520px]:w-auto tabular-nums text-ink-3">{r.when}</span>
                 <span className="min-w-0">
                   {r.app ? (
                     <button type="button" onClick={() => go(r.app!)} className="text-left font-semibold hover:text-[var(--accent-text)]">
@@ -83,7 +83,7 @@ export function Resume() {
         <dl className="mt-1">
           {resume.skills.map((k) => (
             <div key={k.label} className="mt-2.5 flex gap-4 text-[13px] leading-[1.45] max-[520px]:flex-col max-[520px]:gap-0.5">
-              <dt className="w-24 shrink-0 text-ink-3">{k.label}</dt>
+              <dt className="w-[136px] shrink-0 max-[520px]:w-auto text-ink-3">{k.label}</dt>
               <dd className="min-w-0 text-ink">{k.value}</dd>
             </div>
           ))}
