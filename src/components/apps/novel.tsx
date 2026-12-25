@@ -8,6 +8,7 @@ import { Sym } from "../symbols";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { novel } from "@/content";
 import { Btn, glass, M, SplitFrame, Toolbar, useChrome, usePhoneBack } from "../ui";
+import { useHasKeys } from "../keys";
 import { Empty } from "./shared";
 
 type Chapter = { id: string; title: string; paragraphs: string[]; words: number; image?: string };
@@ -247,16 +248,17 @@ function ScrollReader({ book, ch, setCh, start, onPos }: { book: Book; ch: numbe
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ch]);
+  const hasKeys = useHasKeys();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || !hasKeys()) return;
       if (e.key === "ArrowRight" && ch < book.chapters.length - 1) setCh(ch + 1);
       if (e.key === "ArrowLeft" && ch > 0) setCh(ch - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ch, book.chapters.length, setCh]);
+  }, [ch, book.chapters.length, setCh, hasKeys]);
   const last = book.chapters.length - 1;
   return (
     <div className="flex h-full flex-col">

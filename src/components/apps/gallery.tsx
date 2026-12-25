@@ -14,6 +14,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Minus, Play, Plus, X } from "l
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gallery, webstern, type Media } from "@/content";
 import { useOS } from "@/store";
+import { useHasKeys } from "../keys";
 import { Sym } from "../symbols";
 import { Btn, M, reducedMotion, Segmented, Toolbar, useChrome, usePhoneBack } from "../ui";
 
@@ -236,8 +237,10 @@ function Viewer({ list, index, setIndex, close: put, label, originOf }: { list: 
     // landed a frame later: the animation writes its last value after onComplete, which would undo the reset
     anim.current = animate(x, -d * width(), { type: "spring", bounce: 0, duration: 0.34, velocity, onComplete: () => requestAnimationFrame(() => tok.current === t && land()) });
   };
+  const hasKeys = useHasKeys();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!hasKeys()) return;
       if (e.key === "Escape") close();
       // Quick Look: Space puts it away too (but plays and pauses a film that has the focus)
       if (e.key === " " && !compact && (e.target as HTMLElement).tagName !== "VIDEO") {

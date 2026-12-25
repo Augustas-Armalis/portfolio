@@ -208,7 +208,7 @@ function NotificationCenter({ close }: { close: () => void }) {
         </ol>
       </Widget>
       {playing && (
-        <Widget onClick={go("records")} className="!flex items-center gap-3">
+        <Widget onClick={go(playing === apps.piano.title ? "piano" : "records")} className="!flex items-center gap-3">
           <Bars />
           <div className="min-w-0">
             <div className="eyebrow !text-[11px] text-ink-3">Now Playing</div>
@@ -352,8 +352,8 @@ export function MenuBar() {
           {playing && (
             <motion.button
               type="button"
-              aria-label={`${playing}, open ${apps.records.title}`}
-              onClick={() => useOS.getState().open("records")}
+              aria-label={`Playing: ${playing}`}
+              onClick={() => useOS.getState().open(playing === apps.piano.title ? "piano" : "records")}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: M.out }}

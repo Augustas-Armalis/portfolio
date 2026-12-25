@@ -5,9 +5,13 @@
 import { useEffect, useRef, useState } from "react";
 import { note } from "@/lib/audio";
 import { playPiano, preloadPiano } from "@/lib/piano";
+import { apps } from "@/content";
 import { useOS } from "@/store";
+import { useHasKeys } from "../keys";
 import { Segmented, Toolbar, useChrome } from "../ui";
 
+// what the menu bar says while it is played
+const LABEL = apps.piano.title;
 const KEYS = "awsedftgyhujkolp;'".split("");
 
 const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
@@ -29,12 +33,22 @@ export function PianoApp() {
 
   // real sampled piano (Salamander); the synth only covers a note whose sample can't play
   useEffect(() => preloadPiano(base, base + 24), [base]);
+  const unlabel = () => useOS.getState().playing === LABEL && setPlaying(null);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      if (useOS.getState().playing === LABEL) setPlaying(null);
+    },
+    [setPlaying],
+  );
+  const hasKeys = useHasKeys();
   const hit = (m: number) => {
     if (useOS.getState().sound && !playPiano(m, { vel: 0.7, dur: 2.4 })) note(m);
     setLast(m);
-    setPlaying("Piano");
+    // a song that is on keeps its name in the menu bar
+    if (!useOS.getState().playing) setPlaying(LABEL);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setPlaying(null), 1800);
+    timer.current = window.setTimeout(unlabel, 1800);
   };
 
   // every finger (or the mouse) holds one key; sliding onto another key plays it, so a glissando works
@@ -56,7 +70,7 @@ export function PianoApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || ["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || ["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName) || !hasKeys()) return;
       const i = KEYS.indexOf(e.key.toLowerCase());
       if (i >= 0 && i < notes.length) press(`k${i}`, base + i);
     };
@@ -77,8 +91,8 @@ export function PianoApp() {
       className="relative flex h-full touch-none select-none gap-[2px]"
       onPointerDown={(e) => {
         try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {}
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
         const m = keyAt(e);
         if (m !== null) press(e.pointerId, m);
       }}
