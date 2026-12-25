@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { GLSL_NOISE } from "./shared";
 import { SKY_U } from "./sky";
+import { portalRig } from "./worlds/portal";
 
 // The mist the paper plane draws off its wing tips, as a gliding child's cape does in Sky and a wing does in damp
 // air: two soft ribbons that begin as a thread at each tip, widen and thin away over a couple of seconds, stronger
@@ -226,6 +227,8 @@ export function makeTrails(): Trails {
     aPos.needsUpdate = true;
     aInfo.needsUpdate = true;
     mesh.visible = any > 0;
+    // (over the last stretch a gate's window is drawn after everything of this world: the mist is in front of it still)
+    mesh.renderOrder = portalRig.close ? 10001 : 8;
     // (all of it has gone: let it rest until the plane makes more)
     if (!any && k <= 0.01) live = false;
   };

@@ -965,9 +965,9 @@ export function Plane({
     repace(to);
     st.yaw += turn;
     st.camYaw += turn;
-    // (the mist goes with it; where the height was brought in toward the entry's it begins afresh instead of hanging apart from the wings)
-    if (Math.abs(st.pos.y - yRigid) < 0.3) trails.carry(M4);
-    else trails.reset();
+    // (the mist goes with it, by the plane's own move: where the height was brought in toward the entry's, so is the mist's)
+    M4.elements[13] += st.pos.y - yRigid;
+    trails.carry(M4);
     voyage.next = null;
     voyage.quick = true;
     swapWorld(to);
