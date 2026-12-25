@@ -1,8 +1,9 @@
 "use client";
 
+import { storyOf } from "@/ciurlionis";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, EyeOff, Grid3x3, Minus, Moon, Pause, PlaneLanding, Play, Plus, Settings2, SkipBack, SkipForward, Sun, Volume2, VolumeX, X, BookOpen, Move3d, Route } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, EyeOff, Grid3x3, Minus, Moon, Pause, PlaneLanding, Play, Plus, Settings2, SkipBack, SkipForward, Sun, Volume2, VolumeX, X, BookOpen, Move3d, Route } from "lucide-react";
 import { mouseLook } from "./Plane";
 import { gyroStop } from "@/lib/gyro";
 import { getAnalyser, music, onMuteChange, sceneMuted, setSceneMuted, voice, voicePlayUrl, voiceStop } from "@/lib/audio";
@@ -968,6 +969,12 @@ function WorldsList({ current, pending, onPick, mobile }: { current: WorldId; pe
   }, []);
   return (
     <Glass radius={22} panel className={`pointer-events-auto flex max-h-[calc(100dvh-124px)] origin-bottom flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5 [scrollbar-width:none] ${mobile ? "w-[236px]" : "w-[228px]"}`} initial={{ opacity: 0, y: 14, scale: 0.86 }} animate={GLASS_ON} exit={{ opacity: 0, y: 10, scale: 0.9 }} transition={GLASS_SPRING} data-flight="worlds">
+      {/* whose paintings these are, and where to read about them (its own page, so the flight is left where it is) */}
+      <a href="/ciurlionis/" target="_blank" rel="noopener" data-flight="about" className={`lg-btn flex shrink-0 items-center justify-between gap-2 !rounded-[15px] px-2.5 text-white/95 ${mobile ? "h-11" : "h-9"}`} onClick={(e) => e.stopPropagation()}>
+        <span className="truncate text-[12.5px] font-medium tracking-[-0.01em]">Paintings by Čiurlionis</span>
+        <ArrowUpRight size={14} strokeWidth={2} className="shrink-0 text-white/75" />
+      </a>
+      <div className="mx-2 my-0.5 h-px shrink-0 bg-white/20" />
       {WORLD_ORDER.map((id) => {
         const t = thumbOf(id);
         const on = id === (going ?? current);
@@ -1186,7 +1193,8 @@ export function FlightUI({ onLand, mobile, flying, onStick }: { onLand: () => vo
     const wait = soon.current ? 120 : entered ? 1900 : 900;
     soon.current = false;
     const a = window.setTimeout(() => setCard(true), wait);
-    const b = window.setTimeout(() => setCard(false), wait + 6000);
+    // (long enough to read the line about the painting)
+    const b = window.setTimeout(() => setCard(false), wait + 8500);
     return () => {
       window.clearTimeout(a);
       window.clearTimeout(b);
@@ -1306,7 +1314,8 @@ export function FlightUI({ onLand, mobile, flying, onStick }: { onLand: () => vo
     if (!flying && lookOn.current) setLooking(false);
   }, [flying]); // eslint-disable-line react-hooks/exhaustive-deps
   const def = WORLDS[world];
-  const sub = world === "home" ? "" : def.year ? `M. K. Čiurlionis, ${def.year}` : "";
+  const story = storyOf(world);
+  const sub = world === "home" ? "Ten paintings by M. K. Čiurlionis" : def.year ? `M. K. Čiurlionis, ${def.year}` : "";
   const stop = { onClick: (e: React.MouseEvent) => e.stopPropagation(), onPointerDown: (e: React.PointerEvent) => e.stopPropagation() };
   const faint = chrome.idle && !panel;
   const ib = (on: boolean) => `lg-btn lg-tip pointer-events-auto grid shrink-0 place-items-center ${mobile ? "h-11 w-11" : "h-8 w-8"} ${on ? "lg-on" : "text-white/95"}`;
@@ -1327,7 +1336,8 @@ export function FlightUI({ onLand, mobile, flying, onStick }: { onLand: () => vo
           transition={{ duration: 0.9, ease: EASE }}
         >
           <div className="text-[15px] font-semibold leading-tight tracking-[-0.03em] text-white">{world === "home" ? "Path of Angels" : worldName(world)}</div>
-          {sub && <div className="mt-0.5 text-[12px] leading-tight text-white/75">{sub}</div>}
+          {sub && <div className="mt-0.5 text-[12.5px] leading-tight text-white/80">{sub}</div>}
+          {story && <div className={`mt-2 max-w-[34ch] text-[13px] leading-snug text-white/90 ${mobile ? "mx-auto" : ""}`}>{story.painted}</div>}
         </motion.div>
       )}
     </AnimatePresence>

@@ -1,12 +1,25 @@
 import * as THREE from "three";
 import type { UserId } from "@/content";
 
+// augustasarmalis.com/christmas is the same scene with a small chair where the desk stands and only the paper plane on
+// it. Everything that goes by the desk's measure (the grass that parts for its legs, the shade under it, where the
+// plane rests) reads DESK, so there DESK is the seat. Pages are separate documents: this is settled once, on load.
+export const CHRISTMAS = typeof window !== "undefined" && /^\/christmas\/?$/.test(window.location.pathname);
+
+// The home field under snow, for that page only: each surface there is given one line that lays snow on its own colour
+// before it is lit. Anywhere else the line is empty, and the shaders are to the letter what they were.
+export const winter = (glsl: string) => (CHRISTMAS ? glsl : "");
+export const SNOW = "vec3(0.56, 0.63, 0.75)";
+
 // Real-world scale, metres. The desk sits at the origin, top surface at DESK.top.
-export const DESK = { w: 1.4, d: 0.7, top: 0.74, t: 0.036 };
+export const DESK = CHRISTMAS ? { w: 0.43, d: 0.41, top: 0.45, t: 0.03 } : { w: 1.4, d: 0.7, top: 0.74, t: 0.036 };
 
 // Studio-style 27" display. Active area is 16:9.
 // Studio-style 27" display: 16:9 panel, ~1.6% uniform black bezel, 2 cm deep aluminium back.
-export const MONITOR = { w: 0.6166, h: 0.3556, d: 0.02, aw: 0.5966, ah: 0.3356, tilt: -0.07, y: 1.035, z: -0.11 };
+// (on the chair its place in the shadows is taken by the chair's back)
+export const MONITOR = CHRISTMAS
+  ? { w: 0.4, h: 0.1, d: 0.02, aw: 0.5966, ah: 0.3356, tilt: 0, y: 0.83, z: -0.23 }
+  : { w: 0.6166, h: 0.3556, d: 0.02, aw: 0.5966, ah: 0.3356, tilt: -0.07, y: 1.035, z: -0.11 };
 // Phone (mobile only), leaning on a small stand: a current Pro iPhone, 71.6 by 147.6 mm, with thin even bezels.
 export const PHONE = { w: 0.0716, h: 0.1476, d: 0.0083, r: 0.0105, aw: 0.0692, ah: 0.1452, ar: 0.0094, lean: -0.26 };
 
@@ -104,7 +117,11 @@ export type RigCfg = {
   rMin: number;
   rMax: number;
 };
-export const RIG: Record<"desktop" | "mobile", RigCfg> = {
+const RIG_CHAIR: Record<"desktop" | "mobile", RigCfg> = {
+  desktop: { target: [0, 0.84, 0], az: 0.52, pol: 1.44, r: 2.75, fov: 36, azMin: -1.2, azMax: 1.2, polMin: 1.12, polMax: 1.5, rMin: 1.6, rMax: 3.4 },
+  mobile: { target: [0, 0.98, 0], az: 0.42, pol: 1.4, r: 2.35, fov: 50, azMin: -1.1, azMax: 1.1, polMin: 1.0, polMax: 1.47, rMin: 1.2, rMax: 2.7 },
+};
+export const RIG: Record<"desktop" | "mobile", RigCfg> = CHRISTMAS ? RIG_CHAIR : {
   desktop: { target: [0.04, 0.98, 0], az: 0.34, pol: 1.47, r: 2.0, fov: 36, azMin: -0.95, azMax: 0.95, polMin: 1.12, polMax: 1.5, rMin: 1.45, rMax: 2.7 },
   // (a little further back and a little higher than it was, so the whole spread of the desk is in an upright frame)
   mobile: { target: [0, 0.8, 0.03], az: 0.12, pol: 1.16, r: 1.68, fov: 50, azMin: -0.85, azMax: 0.85, polMin: 0.9, polMax: 1.45, rMin: 1.0, rMax: 2.4 },
@@ -140,7 +157,7 @@ float pathW(float z){ return 0.32 + abs(z) * 0.006; }
 `;
 
 // Where the paper plane rests on the desk (desk-top coordinates).
-export const PLANE_SPOT: Record<"desktop" | "mobile", { pos: [number, number, number]; rot: number }> = {
+export const PLANE_SPOT: Record<"desktop" | "mobile", { pos: [number, number, number]; rot: number }> = CHRISTMAS ? { desktop: { pos: [0, 0, 0.03], rot: -0.5 }, mobile: { pos: [0, 0, 0.03], rot: -0.5 } } : {
   desktop: { pos: [0.262, 0, 0.215], rot: -0.42 },
   // clear of the keyboard's right end and of the headphones' cup, inside the front edge
   mobile: { pos: [0.255, 0, 0.245], rot: -0.3 },

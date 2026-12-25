@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { HOME_GATE_Z } from "./flightPath";
 import { GLSL_AIR, WORLD_U, groundGLSL, type GroundPalette, type V3 } from "./worlds/kit";
 import { ORIGIN, heightGLSL, voyage, type WorldDef } from "./worlds/voyage";
-import { DESK, GLSL_NOISE, GLSL_PATH, GLSL_SKY, pathW, pathX } from "./shared";
+import { DESK, GLSL_NOISE, GLSL_PATH, GLSL_SKY, pathW, pathX, SNOW, winter } from "./shared";
 import { SKY_U } from "./sky";
 import { GLSL_DESK_SHADOW } from "./World";
 import { GLSL_PATHS, deskPk } from "./home/journey";
@@ -249,6 +249,7 @@ export function makeGrassMaterial(_fogDensity: number, wrap = 0, inner = false, 
         h *= mix(0.62, 1.22, clump) * mix(0.85, 1.12, patchN);
         // taller at the lake's edge: sedge
         h *= 1.0 + 0.25 * (1.0 - smoothstep(1.02, 1.3, lk)) * step(lk, 1.6);
+        ${winter("h *= 0.46;")}
 
         vec2 face = vec2(cos(yaw), sin(yaw));
         vec2 sideDir = vec2(-face.y, face.x);
@@ -298,6 +299,7 @@ export function makeGrassMaterial(_fogDensity: number, wrap = 0, inner = false, 
         if (!gl_FrontFacing) n = normalize(vec3(-n.x, n.y, -n.z));
         // the field's own paint at this blade's foot: what the ground shows where no blades are drawn
         vec3 fieldA = fieldAlbK(vec2(vDry, vClump));
+        ${winter(`fieldA = mix(fieldA * vec3(1.1, 0.8, 0.6), ${SNOW}, 0.8 + 0.12 * vRand);`)}
         float sh = deskShadow(vWorld) * vShade;
         float aoD = deskAO(vWorld);
         float sunUp = smoothstep(-0.02, 0.08, uKeyDir.y);
@@ -313,11 +315,14 @@ export function makeGrassMaterial(_fogDensity: number, wrap = 0, inner = false, 
         vec3 alb = mix(rootC, midC, smoothstep(0.0, 0.45, vT));
         alb = mix(alb, tipC, smoothstep(0.4, 1.0, vT));
         alb *= 0.82 + 0.36 * vRand;
+        // (snow down the whole blade, only a little darker at its foot, where a few stems show their straw)
+        ${winter(`alb = mix(mix(${SNOW} * 0.74, vec3(0.3, 0.27, 0.2), 0.55 * step(0.86, vRand)), ${SNOW} * (0.88 + 0.14 * vRand), smoothstep(0.05, 0.5, vT));`)}
         vec3 V = normalize(cameraPosition - vWorld);
         float ndl = dot(n, uKeyDir);
         float diff = pow(clamp(ndl * 0.5 + 0.5, 0.0, 1.0), 1.6) * sunUp;
         // ambient occlusion at the roots
         float ao = mix(0.2, 1.0, smoothstep(0.0, 0.75, vT)) * aoD;
+        ${winter("ao = mix(0.8, 1.0, smoothstep(0.0, 0.6, vT)) * aoD;")}
         vec3 sunC = uKeyCol * 1.1;
         vec3 col = alb * (uSkyCol * 0.62 * ao + sunC * diff * sh * ao);
         // light through the blade when the sun is behind it

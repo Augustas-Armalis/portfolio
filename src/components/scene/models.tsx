@@ -369,6 +369,85 @@ export function Desk() {
   );
 }
 
+// ---------- the chair (/christmas) ----------
+
+// A small wooden chair, of the desk's own wood: a soft-edged seat, four legs turned and splayed with a rail between
+// each pair, and a low back, five thin spindles leaning into one bent rail.
+export function Chair() {
+  const m = getMats();
+  const g = useGeo(() => {
+    const up = v3(0, 1, 0);
+    const seat = planLoft(
+      DESK.w / 2,
+      DESK.d / 2,
+      0.075,
+      [
+        [0.045, -DESK.t],
+        [0.006, -0.017, true],
+        [0, -0.009],
+        [0.0012, -0.0035],
+        [0.0045, -0.0009],
+        [0.0095, 0, true],
+      ],
+      14,
+      (p) => [(p.x / DESK.w) * 0.32 + 0.4 + p.y * 1.1, (p.z / DESK.d) * 0.6 + p.y * 1.7],
+    );
+    const wood: Geo[] = [];
+    // a round bar from a to b, its grain along it
+    const bar = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, k: number, seg = 18) => {
+      const dir = b.clone().sub(a);
+      const len = dir.length();
+      const c = cyl(rb, ra, len, seg);
+      const uv = c.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.07 + k, uv.getY(i) * len * 1.4);
+      c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.normalize()));
+      c.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      wood.push(c);
+    };
+    const under = DESK.top - DESK.t;
+    // (the feet stand where the ground's shade expects a leg: World.tsx deskAO)
+    const foot = (sx: number, sz: number) => v3(sx * (DESK.w / 2 - 0.012), -0.012, sz * (DESK.d / 2 - 0.004));
+    const head = (sx: number, sz: number) => v3(sx * (DESK.w / 2 - 0.072), under + 0.012, sz * (DESK.d / 2 - 0.07));
+    const at = (sx: number, sz: number, y: number) => {
+      const a = foot(sx, sz);
+      const b = head(sx, sz);
+      return a.lerp(b, (y - a.y) / (b.y - a.y));
+    };
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bar(foot(sx, sz), head(sx, sz), 0.0105, 0.0165, 0.3 + (sx + sz * 2) * 0.11);
+    for (const s of [-1, 1]) bar(at(s, -1, 0.17), at(s, 1, 0.17), 0.0085, 0.0085, 0.2 + s * 0.1);
+    bar(at(-1, 0, 0.17), at(1, 0, 0.17), 0.0085, 0.0085, 0.75);
+    // the back: the rail is bent round the sitter, so its ends come forward
+    const RAIL = 0.83;
+    const rail = (t: number) => v3(t * 0.2, RAIL, -DESK.d / 2 - 0.052 + t * t * 0.045);
+    for (let i = -2; i <= 2; i++) {
+      const t = i / 2;
+      bar(v3(t * 0.155, DESK.top - 0.012, -DESK.d / 2 + 0.036 + t * t * 0.018), rail(t * 0.9).setY(RAIL - 0.02), 0.0078, 0.0064, 0.5 + t * 0.13, 14);
+    }
+    const curve = new THREE.CatmullRomCurve3([-1, -0.5, 0, 0.5, 1].map(rail));
+    const bend = new THREE.TubeGeometry(curve, 40, 0.0135, 14);
+    const pos = bend.attributes.position;
+    // (a flat bent board, not a pipe: taller than it is thick, its ends rounded down)
+    for (let i = 0; i < pos.count; i++) pos.setY(i, RAIL + (pos.getY(i) - RAIL) * 2.7);
+    bend.computeVertexNormals();
+    const uv = bend.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 0.09 + 0.35, uv.getX(i) * 0.6);
+    wood.push(bend);
+    for (const t of [-1, 1]) {
+      const cap = new THREE.SphereGeometry(0.0135, 14, 10);
+      cap.scale(0.8, 2.7, 1);
+      const e = rail(t);
+      wood.push(put(cap, e.x, e.y, e.z));
+    }
+    return { seat, frame: merge(wood) };
+  });
+  return (
+    <group>
+      <mesh geometry={g.seat} material={m.wood} position={[0, DESK.top, 0]} castShadow receiveShadow />
+      <mesh geometry={g.frame} material={m.wood} castShadow receiveShadow />
+    </group>
+  );
+}
+
 // ---------- display ----------
 
 // The tilt stand, measured off the maker's own side and back drawings: a flat
