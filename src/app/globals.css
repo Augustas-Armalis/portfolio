@@ -178,6 +178,43 @@ button {
     0 24px 70px -16px rgb(16 18 24 / 0.38),
     0 4px 12px rgb(16 18 24 / 0.08);
 }
+/* the three lights: grey until the window has the focus, their glyphs shown while the pointer is over the group */
+.light {
+  display: flex;
+  width: 12px;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #dcdcdf;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12);
+}
+.dark .light {
+  background: #55555b;
+}
+.light:active {
+  filter: brightness(0.82);
+}
+.light svg {
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+  fill: none;
+  stroke: rgb(0 0 0 / 0.5);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-lights]:hover svg {
+    opacity: 1;
+  }
+}
+.dock-art {
+  transition: filter 120ms ease-out;
+}
+.dock-btn:active .dock-art {
+  filter: brightness(0.78);
+}
 /* ---------- user tiles (login) ---------- */
 .avatar-ring {
   box-shadow: 0 0 0 0 rgb(26 27 30 / 0);
