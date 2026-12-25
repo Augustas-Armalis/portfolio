@@ -65,7 +65,7 @@ import { SKY_U, applySky, clockHours, setTimeOverride, skyState } from "./scene/
 import { Forest } from "./scene/home/Forest";
 import { HomeWorld, Worlds } from "./scene/worlds/Worlds";
 import { makeArrival } from "./scene/worlds/arrive";
-import { KINGS, ORIGIN, WORLDS, gateOf, groundAt, setFlight, stepSpeed, swapWorld, useWorld, voyage, voyageBusy, voyageSky, type WorldId } from "./scene/worlds/voyage";
+import { KINGS, ORIGIN, WORLDS, gateOf, groundAt, setFlight, stepSpeed, swapWorld, travelTo, useWorld, voyage, voyageBusy, voyageSky, type WorldId } from "./scene/worlds/voyage";
 import { Sky, makeSkyMaterial } from "./scene/World";
 import { HomeMountains } from "./scene/home/Mountains";
 import { Land } from "./scene/home/Terrain";
@@ -2269,6 +2269,20 @@ export default function Room({
     }, 50);
   };
 
+  // /?fly opens straight into the flight, and /?fly=rex in that world (the links on /ciurlionis)
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!idle || sent.current) return;
+    sent.current = true;
+    const to = new URLSearchParams(window.location.search).get("fly");
+    if (to === null) return;
+    enterRef.current?.("plane");
+    if (to !== "home" && to in WORLDS) {
+      // (a moment in the air first: a world can only be picked once the plane is flying. The timer is left to run:
+      // taking off is itself what ends "idle", and a clean-up here would cancel it)
+      window.setTimeout(() => travelTo(to as WorldId), 1400);
+    }
+  }, [idle]);
   const orbiting = mode === "none" || mode === "music";
   return (
     <div
@@ -2373,7 +2387,7 @@ export default function Room({
         <div className="absolute inset-x-0 bottom-8 flex justify-center px-4 sm:max-lg:justify-end">
           <Glass className="flex h-9 items-center gap-2 px-4 text-[13px] font-medium">
             <span>{introOff ? (isMobile ? "Tap the phone to power on" : "Click the display to power on") : isMobile ? "Tap the phone to start" : "Click the display to start"}</span>
-            <span className="hidden text-white/65 md:inline">or try anything on the desk</span>
+            <span className="hidden text-white/75 md:inline">or fly the paper plane through ten Čiurlionis paintings</span>
           </Glass>
         </div>
       </div>}

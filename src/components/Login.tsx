@@ -18,7 +18,7 @@ import { useClock, useDate } from "./useClock";
 // that holds glass is ever faded from above, because a backdrop blur inside a fading parent has nothing behind it
 // to blur until the fade ends: the widgets would sit flat and dark, then snap to glass.
 const LOCK_WIDGETS = [
-  { k: "Working on", v: mainWork.name, s: mainWork.role ?? "" },
+  { k: "Working on", v: mainWork.name, s: "With a team of three" },
   { k: "Studio", v: "Webstern", s: owner.city },
 ];
 type FaceMode = "in" | "out";

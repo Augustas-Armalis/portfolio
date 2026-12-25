@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter" 
 const SITE = "https://augustasarmalis.com";
 const TITLE = "Augustas Armalis";
 const DESCRIPTION =
-  "Design engineer and founder from Kaunas, Lithuania. Head of design at Webstern (webstern.co), a full-stack web partner for SaaS and AI teams. Contles, Lunor, Filzy, Capto, music and a novel, all inside a little operating system.";
+  "Design engineer from Kaunas and founder of Webstern. Fly a paper plane through ten Čiurlionis paintings in 3D, or open the desktop for his work, music and novel.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -30,6 +30,8 @@ export const metadata: Metadata = {
     "WebGL portfolio",
     "three.js portfolio",
     "founder",
+    "Čiurlionis",
+    "Čiurlionis 3D",
     "Webstern",
     "webstern.co",
     "Webstern studio",
@@ -50,7 +52,7 @@ export const metadata: Metadata = {
     title: `${TITLE}: design engineer and founder`,
     description: DESCRIPTION,
     locale: "en_US",
-    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: `${TITLE}, design engineer and founder: his desk in a field, the display lit` }],
+    images: [{ url: "/og-castle.jpg", width: 1200, height: 630, alt: `${TITLE}, design engineer and founder: a paper plane flying at the castle from a Čiurlionis painting` }],
   },
   twitter: {
     card: "summary_large_image",
@@ -58,7 +60,7 @@ export const metadata: Metadata = {
     creator: "@augustasdesign",
     title: `${TITLE}: design engineer and founder`,
     description: DESCRIPTION,
-    images: ["/og.jpg"],
+    images: ["/og-castle.jpg"],
   },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   formatDetection: { telephone: false },
@@ -89,18 +91,22 @@ const jsonLd = {
       familyName: "Armalis",
       url: SITE,
       image: `${SITE}/img/augustas.jpg`,
-      jobTitle: "Design engineer and founder",
-      description: DESCRIPTION,
+      jobTitle: "Founder & lead design engineer",
+      description: "Design engineer from Kaunas, Lithuania, and founder of Webstern, a studio of three for SaaS and AI teams. Built Contles, Lunor, Filzy and Capto; writes music and a novel.",
       nationality: { "@type": "Country", name: "Lithuania" },
       homeLocation: { "@type": "Place", name: "Kaunas, Lithuania" },
-      knowsAbout: ["Product design", "Interface design", "Design engineering", "Front-end development", "WebGL and three.js", "Music production", "Writing"],
+      knowsAbout: ["Web design", "Product design", "Design engineering", "Design systems", "Brand identity", "Front-end development", "WebGL and three.js", "Music production", "Writing"],
+      knowsLanguage: ["lt", "en", "fr"],
+      award: ["1st place, ISM Entrepreneurship Club, 2026"],
       sameAs: [
         "https://webstern.co",
         "https://x.com/augustasdesign",
         "https://www.instagram.com/augustas_armalis",
         "https://www.linkedin.com/in/armaugustas",
+        "https://open.spotify.com/artist/1caZzY2xlQW23Xe1DWtw6H",
+        "https://www.youtube.com/@hollowkidsongs",
       ],
-      worksFor: { "@type": "Organization", name: "Webstern", url: "https://webstern.co" },
+      worksFor: { "@type": "Organization", name: "Webstern", url: "https://webstern.co", foundingDate: "2024-12", founder: { "@id": PERSON_ID } },
     },
     {
       "@type": "WebSite",
@@ -137,6 +143,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <main style={{ maxWidth: 640, margin: "0 auto", padding: "48px 24px", fontFamily: "system-ui, sans-serif", lineHeight: 1.5 }}>
             <h1>{TITLE}</h1>
             <p>{DESCRIPTION}</p>
+            <p>
+              <a href="/ciurlionis/">Ten Čiurlionis paintings you can fly through</a> · <a href="/work/">All work</a>
+            </p>
             <p>
               This site is a small operating system inside a 3D field: a desk with a display, a piano, headphones, a camera, a novel and a sketchbook.
               It needs JavaScript and WebGL to run. Contact and links: <a href="https://x.com/augustasdesign">X</a>, <a href="https://www.linkedin.com/in/armaugustas">LinkedIn</a>,{" "}

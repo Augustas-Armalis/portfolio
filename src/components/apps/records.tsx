@@ -8,12 +8,13 @@ import { Sym } from "../symbols";
 import { createContext, useContext, useEffect, useState } from "react";
 import { music, playableTracks, tracks, type Track } from "@/content";
 import { Bars } from "../shell";
+import { asked } from "@/links";
 import { useOS } from "@/store";
 import { Btn, glass, List, ListRow, M, useChrome, usePhoneBack } from "../ui";
 import { trackOf, player, usePlayer } from "./player";
 import { LiveWallpaper } from "../Apps";
 
-// A song without a file of ours would play from YouTube inside Records (every song has its file now). Picking one stops the player, so only
+// A song without a file of ours plays from YouTube inside Records. Picking one stops the player, so only
 // one thing ever plays.
 const VideoCtx = createContext<{ video: Track | null; pick: (t: Track) => void; back: () => void }>({ video: null, pick: () => {}, back: () => {} });
 const useVideo = () => useContext(VideoCtx);
@@ -58,8 +59,10 @@ function Scrubber({ dark = true }: { dark?: boolean }) {
 
 function Transport({ size = 1 }: { size?: number }) {
   const p = usePlayer();
-  const i = Math.max(0, tracks.findIndex((t) => t.id === p.id));
-  const go = (d: number) => player.play(tracks[(i + d + tracks.length) % tracks.length].id);
+  // only the songs with a file of ours: one that lives on YouTube is opened from Up Next
+  const list = playableTracks;
+  const i = Math.max(0, list.findIndex((t) => t.id === p.id));
+  const go = (d: number) => player.play(list[(i + d + list.length) % list.length].id);
   return (
     <div className="flex items-center justify-center gap-7 text-white">
       <button type="button" aria-label="Previous" onClick={() => go(-1)} className="press opacity-90 hov:hover:opacity-100">
@@ -321,13 +324,20 @@ export function Records() {
   const { compact } = useChrome();
   const p = usePlayer();
   const cur = trackOf(p.id);
-  const [full, setFull] = useState(false);
+  // opened by an address that names a song: that song is on, not playing yet
+  const [named] = useState(() => tracks.find((t) => t.id === asked.open) ?? null);
+  const [full, setFull] = useState(!!named);
   const [queue, setQueue] = useState(false);
-  const [video, setVideo] = useState<Track | null>(null);
+  const [video, setVideo] = useState<Track | null>(named && !named.file ? named : null);
+  useEffect(() => {
+    asked.open = null;
+    if (named?.file) player.select(named.id);
+  }, [named]);
   const ctx = {
     video,
     back: () => setVideo(null),
     pick: (t: Track) => {
+      asked.song = t.id;
       if (t.file) {
         setVideo(null);
         player.toggle(t.id);

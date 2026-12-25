@@ -6,6 +6,7 @@
 //   npm run media -- "/path" --set=work     (another set: public/gallery/work and src/work.json, for his design work.
 //                                            Files are named <project>--<nn>-<caption>, e.g. kaching--04-bundles-app.png;
 //                                            each keeps its project as its album and its order, and carries no date)
+//   npm run media -- "/path" --set=work --add   (keep what the manifest already has and add or replace only these files)
 //
 // The originals are only read, never moved or changed. For every photo (JPG, JPEG, PNG, HEIC, WEBP):
 //   - turned upright from its EXIF orientation, then every bit of metadata dropped (no EXIF, no GPS)
@@ -28,12 +29,12 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
-const ffmpeg = require("ffmpeg-static");
 
 // (fileURLToPath, not .pathname: a folder with a space in its name arrives as %20 otherwise)
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const force = args.includes("--force");
+const add = args.includes("--add");
 const SET = args.find((a) => a.startsWith("--set="))?.slice(6) ?? null;
 const IN = path.resolve(args.find((a) => !a.startsWith("--")) ?? process.env.MEDIA_IN ?? path.join(ROOT, "media/inbox"));
 const OUT = path.join(ROOT, `public/gallery/${SET ?? "own"}`);
@@ -41,6 +42,8 @@ const MANIFEST = path.join(ROOT, `src/${SET ?? "media"}.json`);
 const CAPTIONS = path.join(ROOT, `scripts/${SET ?? "media"}-captions.json`);
 
 const PHOTO = /\.(jpe?g|png|heic|heif|webp|tiff?)$/i;
+// (only a film needs it: photos run without it installed)
+const ffmpeg = () => require("ffmpeg-static");
 const FILM = /\.(mp4|mov|m4v)$/i;
 const SIZES = [
   { key: "grid", box: 800, q: 78, cap: 80 * 1024 },
@@ -136,7 +139,7 @@ function film(file) {
   const prev = oldById.get(id);
   const out = path.join(OUT, `${id}.mp4`);
   if (!force && prev?.stamp === stamp(src) && fs.existsSync(out)) return prev;
-  const run = (a) => execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", ...a], { stdio: "inherit" });
+  const run = (a) => execFileSync(ffmpeg(), ["-hide_banner", "-loglevel", "error", "-y", ...a], { stdio: "inherit" });
   console.log(`  ${id}.mp4 (this takes a while)`);
   // at most 1080 lines, even sizes; no metadata, no chapters; the index up front so it starts before it has loaded;
 // the rate capped so a busy drone shot cannot balloon the file
@@ -169,7 +172,7 @@ for (const f of files) {
     fs.rmSync(r.frame);
     const probe = (() => {
       try {
-        execFileSync(ffmpeg, ["-i", r.out], { stdio: "pipe" });
+        execFileSync(ffmpeg(), ["-i", r.out], { stdio: "pipe" });
       } catch (e) {
         return String(e.stderr);
       }
@@ -180,7 +183,7 @@ for (const f of files) {
     // the film's own recorded date (creation_time, date only), else the file's timestamp
     const born = (() => {
       try {
-        execFileSync(ffmpeg, ["-i", r.src], { stdio: "pipe" });
+        execFileSync(ffmpeg(), ["-i", r.src], { stdio: "pipe" });
       } catch (e) {
         return String(e.stderr).match(/creation_time\s*:\s*(\d{4}-\d\d-\d\d)/)?.[1];
       }
@@ -203,6 +206,12 @@ for (const f of files) {
     });
     for (const n of [`${r.id}.mp4`, `${r.id}-preview.mp4`, poster]) console.log(`  ${n}  ${kb(fs.statSync(path.join(OUT, n)).size)}`);
   }
+}
+// --add: what was made before stays, in its place; a file run again takes its old place
+if (add) {
+  const merge = (before, now) => [...before.map((m) => now.find((n) => n.id === m.id) ?? m), ...now.filter((n) => !before.some((m) => m.id === n.id))];
+  photos.splice(0, photos.length, ...merge(old.photos, photos));
+  films.splice(0, films.length, ...merge(old.films, films));
 }
 // newest first
 const byDate = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id.localeCompare(b.id));
