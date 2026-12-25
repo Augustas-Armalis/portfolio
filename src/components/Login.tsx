@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { MarkDeep, SystemBootMark } from "./Mark";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { mainWork, owner } from "@/content";
+import { mainWork, owner, timeline } from "@/content";
 import { isUp, useOS, useWallpaper } from "@/store";
 import Desktop from "./Desktop";
 import { warmFirstWindow } from "./Apps";
@@ -17,9 +17,10 @@ import { useClock, useDate } from "./useClock";
 // It comes ("in") and goes ("out") leaf by leaf: every piece fades by itself and only the groups move. Nothing
 // that holds glass is ever faded from above, because a backdrop blur inside a fading parent has nothing behind it
 // to blur until the fade ends: the widgets would sit flat and dark, then snap to glass.
+const latest = timeline[timeline.length - 1];
 const LOCK_WIDGETS = [
   { k: "Working on", v: mainWork.name, s: mainWork.role ?? "" },
-  { k: "Studio", v: "Webstern", s: owner.city },
+  { k: "Latest", v: latest.title, s: latest.when },
 ];
 type FaceMode = "in" | "out";
 const OUT = { duration: 0.28, ease: EASE_OUT } as const;
