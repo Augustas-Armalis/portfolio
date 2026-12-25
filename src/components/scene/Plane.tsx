@@ -597,6 +597,9 @@ export function Plane({
           tx = gt.pos.x + hgx * to;
           tz = gt.pos.z + hgz * to;
           ty = gt.pos.y - 2;
+          // (its height is taken as gently as ever, by the far mark: by the near one it was down at the gate's own height
+          // long before the way was)
+          aimD = Math.abs((st.gateBack ? to : Math.min(along + Math.max(45, R * 1.5), 60)) - along);
         } else st.gateBack = false;
         // (it has been round this gate a long while and is still not through: it is simply let through)
         // (it counts for less while the plane is eased down to a glide to wait for the gate's window: a gate with a long
@@ -616,7 +619,6 @@ export function Plane({
       const ax = THREE.MathUtils.clamp(-err * 1.5, -1, 1);
       if (Number.isNaN(aimY)) {
         aimY = ty;
-        aimD = Math.hypot(dx, dz);
       }
       const ay = THREE.MathUtils.clamp((Math.atan2(aimY - st.pos.y, aimD + 6) / 0.5) * 1.5, -1, 1);
       sx = sx * (1 - a) + ax * a;
