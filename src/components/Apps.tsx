@@ -23,26 +23,35 @@ const loaders = {
   notes: () => import("./apps/notes"),
   browser: () => import("./apps/browser"),
 };
+// What has arrived already, so an app whose code is here is drawn in its window's first frame.
+type Part = keyof typeof loaders;
+type Code<K extends Part> = Awaited<ReturnType<(typeof loaders)[K]>>;
+const here: { [K in Part]?: Code<K> } = {};
+const fetchApp = <K extends Part>(k: K): Promise<Code<K>> =>
+  (loaders[k]() as Promise<Code<K>>).then((m) => {
+    (here as Record<string, unknown>)[k] = m;
+    return m;
+  });
 // The desktop opens with Music up: its code is fetched as soon as the lock screen shows, so the first window has
 // its content the moment it opens.
-export const warmFirstWindow = () => void loaders.records().catch(() => undefined);
+export const warmFirstWindow = () => void fetchApp("records").catch(() => undefined);
 // An app's code is fetched when it is about to be wanted: when the pointer comes to its icon (or a finger goes down on
 // it), wherever that icon is. By the time the click lands it is usually there, and nobody downloads an app they never
 // look at.
-const chunkOf = (id: AppId): keyof typeof loaders | null => {
+const chunkOf = (id: AppId): Part | null => {
   if (projects[id]) return "projects";
   if (id === "projects" || id === "games") return "finder";
   if (id === "shots") return "photos";
   if (id === "kit") return "taste";
   if (id === "about" || id === "trash" || id === "terminal" || id === "game" || id === "settings") return "system";
-  return id in loaders ? (id as keyof typeof loaders) : null;
+  return id in loaders ? (id as Part) : null;
 };
 const asked = new Set<string>();
 export function warmApp(id: AppId) {
   const k = chunkOf(id);
   if (!k || asked.has(k)) return;
   asked.add(k);
-  loaders[k]().catch(() => asked.delete(k));
+  fetchApp(k).catch(() => asked.delete(k));
 }
 /** Watch for the pointer coming to an app's icon, for as long as the desktop or the phone is up. */
 export function warmOnApproach() {
@@ -61,25 +70,49 @@ export function warmOnApproach() {
     window.removeEventListener("focusin", on, o);
   };
 }
-const lazy = <P extends object>(load: () => Promise<React.ComponentType<P>>) => dynamic(load, { ssr: false, loading: () => null });
-const ProjectApp = lazy(() => loaders.projects().then((x) => x.ProjectApp));
-const Shots = lazy(() => loaders.photos().then((x) => x.Shots));
-const Gallery = lazy(() => loaders.gallery().then((x) => x.Gallery));
-const Taste = lazy(() => loaders.taste().then((x) => x.Taste));
-const Kit = lazy(() => loaders.taste().then((x) => x.Kit));
-const Doom = lazy(() => loaders.doom().then((x) => x.Doom));
-const PianoApp = lazy(() => loaders.piano().then((x) => x.PianoApp));
-const Records = lazy(() => loaders.records().then((x) => x.Records));
-const Novel = lazy(() => loaders.novel().then((x) => x.Novel));
-const Contact = lazy(() => loaders.contact().then((x) => x.Contact));
-const TrashApp = lazy(() => loaders.system().then((x) => x.TrashApp));
-const About = lazy(() => loaders.system().then((x) => x.About));
-const Terminal = lazy(() => loaders.system().then((x) => x.Terminal));
-const Game = lazy(() => loaders.system().then((x) => x.Game));
-const SettingsApp = lazy(() => loaders.system().then((x) => x.SettingsApp));
-const Finder = lazy(() => loaders.finder().then((x) => x.Finder));
-const Notes = lazy(() => loaders.notes().then((x) => x.Notes));
-const BrowserApp = lazy(() => loaders.browser().then((x) => x.BrowserApp));
+// Not React.lazy (which next/dynamic is): it holds back what it loaded for 300 ms after an empty frame, so every app
+// opened blank for a third of a second even with its code already here.
+function lazy<K extends Part, P extends object>(k: K, pick: (m: Code<K>) => React.ComponentType<P>) {
+  return function App(props: P) {
+    const [code, setCode] = useState<Code<K> | undefined>(() => here[k] as Code<K> | undefined);
+    useEffect(() => {
+      if (code) return;
+      let on = true;
+      let again: number | undefined;
+      const get = () =>
+        fetchApp(k).then(
+          (m) => on && setCode(() => m),
+          // the connection dropped: ask again in a moment
+          () => on && (again = window.setTimeout(get, 1500)),
+        );
+      void get();
+      return () => {
+        on = false;
+        window.clearTimeout(again);
+      };
+    }, [code]);
+    const C = code && pick(code);
+    return C ? <C {...props} /> : null;
+  };
+}
+const ProjectApp = lazy("projects", (x) => x.ProjectApp);
+const Shots = lazy("photos", (x) => x.Shots);
+const Gallery = lazy("gallery", (x) => x.Gallery);
+const Taste = lazy("taste", (x) => x.Taste);
+const Kit = lazy("taste", (x) => x.Kit);
+const Doom = lazy("doom", (x) => x.Doom);
+const PianoApp = lazy("piano", (x) => x.PianoApp);
+const Records = lazy("records", (x) => x.Records);
+const Novel = lazy("novel", (x) => x.Novel);
+const Contact = lazy("contact", (x) => x.Contact);
+const TrashApp = lazy("system", (x) => x.TrashApp);
+const About = lazy("system", (x) => x.About);
+const Terminal = lazy("system", (x) => x.Terminal);
+const Game = lazy("system", (x) => x.Game);
+const SettingsApp = lazy("system", (x) => x.SettingsApp);
+const Finder = lazy("finder", (x) => x.Finder);
+const Notes = lazy("notes", (x) => x.Notes);
+const BrowserApp = lazy("browser", (x) => x.BrowserApp);
 
 // The live shader, with a still photo under it: if WebGL is missing or its context is lost, the photo shows
 // instead of a blank canvas.
