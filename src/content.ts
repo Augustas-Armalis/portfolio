@@ -722,7 +722,7 @@ export const resume = {
 export type Milestone = { when: string; title: string; body: string; app?: AppId; key?: boolean };
 export const timeline: Milestone[] = [
   { when: "2018", title: "The first camera", body: "Photographs from fifth grade on. Later films, a drone and the edit.", app: "gallery" },
-  { when: "Dec 2024", title: "My own studio", body: "Websites and products for clients, on my own. This is where the first six figures came from.", app: "larpo", key: true },
+  { when: "Dec 2024", title: "My own studio", body: "Websites and products for clients, on my own. This is where the first six figures came from.", app: "larpo" },
   { when: "Jul 2025", title: "Lunor", body: "My designs, shared. People bought and used loads of them.", app: "lunor" },
   { when: "Sep 2025", title: "Acquisity", body: "They came for product design. Then the rebrand, the website and the front end." },
   { when: "Dec 2025", title: "Contles begins", body: "Brands and creators in one place. It started at the ISM Entrepreneurship Club, won it, and was public in under five months.", app: "contles", key: true },
@@ -848,7 +848,7 @@ export const gallery = {
     "acquisity-01-home-page",
     "god-of-prompt-02-home-page",
     "kaching-01-home",
-    "studio-01-cordon",
+    "studio-05-pipeline",
     "sellify-01-website",
     "acquisity-06-my-day",
     "studio-02-sable",
