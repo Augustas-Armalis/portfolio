@@ -9,7 +9,7 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { allApps, apps, gallery, mainWork, owner, places, projects, type AppId, type UserId } from "@/content";
 import { frontApp, isUp, useOS, useWallpaper } from "@/store";
-import { AppIcon, LiveWallpaper, warmApps } from "./Apps";
+import { AppIcon, LiveWallpaper, warmOnApproach } from "./Apps";
 import { DesktopIcons } from "./DesktopIcons";
 import { Dock } from "./Dock";
 import { MenuBar } from "./MenuBar";
@@ -314,7 +314,7 @@ export default function Desktop(_: { user?: UserId }) {
   const wp = useWallpaper();
   const slots = useSlots(area);
 
-  useEffect(warmApps, []);
+  useEffect(warmOnApproach, []);
   useEffect(() => {
     const stop = trackPresses();
     // the session is over when the desktop goes: the next one starts with a clean desk

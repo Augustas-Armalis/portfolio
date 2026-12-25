@@ -7,7 +7,7 @@ import { apps, dockApps, gallery, gameApps, mainWork, playableTracks, projectApp
 import { flightMusicPrime } from "@/lib/flightMusic";
 import { handoff } from "@/lib/handoff";
 import { isUp, useOS, useWallpaper } from "@/store";
-import { AppIcon, AppView, LiveWallpaper, player, usePlayer, warmApps } from "./Apps";
+import { AppIcon, AppView, LiveWallpaper, player, usePlayer, warmOnApproach } from "./Apps";
 import { Bars, PowerOverlay } from "./shell";
 import { IconFace } from "./icons";
 import { BookOpen, Check, ChevronLeft, Folder as FolderSym, Images, Music, Pause, Play, Power, Send, Wifi, X } from "lucide-react";
@@ -1312,7 +1312,7 @@ function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, o
 
 export default function PhoneOS() {
   useGlassScope();
-  useEffect(warmApps, []);
+  useEffect(warmOnApproach, []);
   const up = useOS(isUp);
   const phoneApp = useOS((s) => s.phoneApp);
   const switcher = useOS((s) => s.phoneSwitcher);

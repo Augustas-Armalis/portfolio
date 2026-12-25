@@ -52,10 +52,10 @@ const isFolder = (file: string) => file.startsWith("folder") || file.startsWith(
 // A file from the set. The artwork sits inside its own canvas with a margin, so it is drawn a little over size
 // to stand as large as a project logo beside it. App icons take the family's soft drop shadow; folders and the
 // Trash stay flat, like Finder's.
-function FileIcon({ file, size, flat = false }: { file: string; size: number | string; flat?: boolean }) {
+function FileIcon({ file, size, flat = false, app: id }: { file: string; size: number | string; flat?: boolean; app?: AppId }) {
   const app = !isFolder(file);
   return (
-    <span aria-hidden className={`relative block shrink-0 ${app && !flat ? "icon-wrap" : ""}`} style={{ width: size, height: size }}>
+    <span aria-hidden data-app={id} className={`relative block shrink-0 ${app && !flat ? "icon-wrap" : ""}`} style={{ width: size, height: size }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={SYS + file} alt="" draggable={false} decoding="async" className="icon-file absolute max-w-none" style={app ? { inset: "-6%", width: "112%", height: "112%" } : { inset: 0, width: "100%", height: "100%" }} />
     </span>
@@ -293,9 +293,9 @@ export function AppIcon({ id, size = 52, flat = false }: { id: AppId; size?: num
   const art = ART[id];
   const repo = REPOS[id];
   const badge = repo?.badge ?? BADGES[id];
-  if (!logo && !art && !repo) return <FileIcon file={SYSTEM_ICONS[id] ?? FOLDERS.plain} size={size} flat={flat} />;
+  if (!logo && !art && !repo) return <FileIcon app={id} file={SYSTEM_ICONS[id] ?? FOLDERS.plain} size={size} flat={flat} />;
   return (
-    <div className={`relative shrink-0 ${flat ? "" : "icon-wrap"}`} style={{ width: size, height: size }} aria-hidden>
+    <div data-app={id} className={`relative shrink-0 ${flat ? "" : "icon-wrap"}`} style={{ width: size, height: size }} aria-hidden>
       {badge && <IconBadge spec={badge} size={size} />}
       {repo ? (
         <div className="icon-sq icon-logo">

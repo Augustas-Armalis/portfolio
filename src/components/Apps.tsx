@@ -7,8 +7,7 @@ import { AppIcon } from "./icons";
 import MusicShader from "./scene/MusicShader";
 import { useChrome } from "./ui";
 
-// Each app is its own chunk, fetched the first time it is opened (and warmed up when the machine is idle,
-// so a window never opens empty). Only the shell, the icons and the player load with the desktop.
+// Each app is its own chunk. Only the shell, the icons and the player load with the desktop.
 const loaders = {
   projects: () => import("./apps/projects"),
   photos: () => import("./apps/photos"),
@@ -27,16 +26,40 @@ const loaders = {
 // The desktop opens with Music up: its code is fetched as soon as the lock screen shows, so the first window has
 // its content the moment it opens.
 export const warmFirstWindow = () => void loaders.records().catch(() => undefined);
-// Fetch every app's code once the machine is idle (not on a data-saver connection), so the first open is instant.
-let warmed = false;
-export function warmApps() {
-  if (warmed || typeof window === "undefined") return;
-  warmed = true;
-  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
-  const run = () => Object.values(loaders).forEach((load) => void load().catch(() => undefined));
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-  if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 4000 });
-  else window.setTimeout(run, 2500);
+// An app's code is fetched when it is about to be wanted: when the pointer comes to its icon (or a finger goes down on
+// it), wherever that icon is. By the time the click lands it is usually there, and nobody downloads an app they never
+// look at.
+const chunkOf = (id: AppId): keyof typeof loaders | null => {
+  if (projects[id]) return "projects";
+  if (id === "projects" || id === "games") return "finder";
+  if (id === "shots") return "photos";
+  if (id === "kit") return "taste";
+  if (id === "about" || id === "trash" || id === "terminal" || id === "game" || id === "settings") return "system";
+  return id in loaders ? (id as keyof typeof loaders) : null;
+};
+const asked = new Set<string>();
+export function warmApp(id: AppId) {
+  const k = chunkOf(id);
+  if (!k || asked.has(k)) return;
+  asked.add(k);
+  loaders[k]().catch(() => asked.delete(k));
+}
+/** Watch for the pointer coming to an app's icon, for as long as the desktop or the phone is up. */
+export function warmOnApproach() {
+  const on = (e: Event) => {
+    const t = e.target as Element | null;
+    const el = t?.closest?.("[data-app]") ?? t?.closest?.("button,a")?.querySelector("[data-app]");
+    if (el) warmApp((el as HTMLElement).dataset.app as AppId);
+  };
+  const o = { passive: true, capture: true } as const;
+  window.addEventListener("pointerover", on, o);
+  window.addEventListener("pointerdown", on, o);
+  window.addEventListener("focusin", on, o);
+  return () => {
+    window.removeEventListener("pointerover", on, o);
+    window.removeEventListener("pointerdown", on, o);
+    window.removeEventListener("focusin", on, o);
+  };
 }
 const lazy = <P extends object>(load: () => Promise<React.ComponentType<P>>) => dynamic(load, { ssr: false, loading: () => null });
 const ProjectApp = lazy(() => loaders.projects().then((x) => x.ProjectApp));
