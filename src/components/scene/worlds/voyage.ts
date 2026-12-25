@@ -401,7 +401,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     centre: [REX_AT.x, REX_AT.z],
     radius: 4600,
     ceil: 1700,
-    pace: 10,
+    pace: 8,
     entry: REX_ENTRY,
     // at the very top of him: the great arch that stands on his deck, before the crown
     gate: REX_GATE,
