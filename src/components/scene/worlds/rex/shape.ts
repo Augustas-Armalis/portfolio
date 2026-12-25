@@ -53,7 +53,7 @@ export const REX_ROUND: [number, number, number][] = [];
   for (let i = 0; i <= n; i++) {
     const a = a0 + ((a1 - a0) * i) / n;
     if (i % 16 === 0) REX_ROUND.push([a, wayR(y), y]);
-    y += (0.222 * wayR(y) * (a1 - a0)) / n;
+    y += (0.2 * wayR(y) * (a1 - a0)) / n;
   }
 }
 
@@ -78,7 +78,8 @@ function way() {
   const t0 = [Math.sin(a0) * r0, Math.cos(a0) * r0];
   for (const t of [0.13, 0.27, 0.41, 0.55, 0.69, 0.82, 0.93]) p.push(at(6.5 + (t0[0] - 6.5) * t, 182 + (t0[1] - 182) * t, (9.5 + (y0 - 9.5) * t) * KS));
   for (const [a, r, y] of REX_ROUND) p.push(at(Math.sin(a) * r, Math.cos(a) * r, y * KS));
-  // on past his cheek, round to the left and back to face him, still climbing; level from before the brow
+  // on past his cheek, round to the left and back to face him, still climbing (but not until it is
+  // out from under the brow, which hangs over his neck from 216 u); level from before the brow
   const [, r1, y1] = REX_ROUND[REX_ROUND.length - 1];
   const R = r1 / 2;
   const cz = 78;
@@ -90,7 +91,7 @@ function way() {
   for (const [x, z] of out) {
     d += Math.hypot(x - px, z - pz);
     [px, pz] = [x, z];
-    p.push(at(x, z, (y1 + (g - y1) * Math.sin(Math.min(1, d / run) * Math.PI * 0.5)) * KS));
+    p.push(at(x, z, (y1 + (g - y1) * ease(12, run, d)) * KS));
   }
   for (const z of [68, 58, 49, 40]) p.push(at(0, z, GATE_Y));
   p.push(at(0, GATE_Z, GATE_Y), at(0, GATE_Z - 4, GATE_Y));
