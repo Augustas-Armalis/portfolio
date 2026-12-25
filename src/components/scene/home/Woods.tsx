@@ -302,7 +302,9 @@ function makeLights(fly: boolean, count: number) {
         float dist = length(c - cameraPosition);
         // (far off a light is never smaller than a couple of pixels: it dims instead, and fades into the fog)
         float grow = max(1.0, dist * ${fly ? "0.012" : "0.004"});
-        vK = blink * uNightK / grow * (1.0 - smoothstep(${fly ? "70.0, 140.0" : "120.0, 260.0"}, dist));
+        vK = blink * uNightK / grow * (1.0 - smoothstep(${fly ? "70.0, 140.0" : "120.0, 260.0"}, dist))
+          // (one that drifts right by the eye goes out before it is a bright ball rushing across the view)
+          * (1.0 - smoothstep(0.016, 0.045, ${fly ? "0.14" : "0.5"} * grow / max(dist, 0.01)));
         vUv = position.xy;
         vec3 wp = c + (R * position.x + U * position.y) * ${fly ? "0.14" : "1.1"} * grow * (vK > 0.003 ? 1.0 : 0.0);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);

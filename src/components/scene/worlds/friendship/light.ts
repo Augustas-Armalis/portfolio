@@ -209,7 +209,9 @@ export function makeMotesMaterial(tint?: [number, number, number]) {
         // brighter in the orb's light
         float od = length(wp.xyz - uOrb);
         float lit = 0.35 + 1.4 / (1.0 + pow(od / 90.0, 2.0));
-        vA = uK * dim * life * lit * (0.75 + 0.25 * sin(uTime * (0.8 + aB.x) + ph)) * smoothstep(1.5, 8.0, dist);
+        vA = uK * dim * life * lit * (0.75 + 0.25 * sin(uTime * (0.8 + aB.x) + ph)) * smoothstep(1.5, 8.0, dist)
+          // (one that passes close by the eye goes out before it is a pale ball rushing across the view)
+          * (1.0 - smoothstep(0.016, 0.045, size / max(dist, 0.01)));
         vCol = mix(uTint, vec3(0.62, 0.82, 0.4), aB.y * 0.6);
         vWorld = wp.xyz;
         gl_Position = projectionMatrix * mv;
