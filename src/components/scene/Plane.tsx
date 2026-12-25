@@ -187,6 +187,7 @@ export function Plane({
       idle: 9, // seconds since the controls were last touched
       pathI: 0,
       pathMax: 0, // the farthest along the path the plane has been (the way back never snaps to an earlier lap or a lower switchback)
+      under: 1e9, // in a gate's own way: the height of the land under the way, which is all there is to clear there
       tunnel: false, // the way here runs under the land (a cave): the ground is not the mountain over it
       vPath: 1e9, // the speed the bends and the end of the path allow while the quiet hand flies (m/s)
       seek: 0,
@@ -326,6 +327,7 @@ export function Plane({
     let g = id === "home" ? homeGround(want.x, want.z) : groundAt(WORLDS[id], want.x - o.x, want.z - o.z);
     // (in a tunnel under the mountain the lens is not lifted over it)
     if (st.tunnel) g = Math.min(g, st.pos.y - 4);
+    g = Math.min(g, st.under);
     const need = Math.max(0, g + 0.9 - want.y);
     if (st.snap) st.camLift = need;
     else spring2(st, "camLift", "camLiftV", need, 7, dt);
@@ -434,6 +436,7 @@ export function Plane({
     st.pos.copy(lp).add(originOf(id));
     st.yaw = yaw;
     st.pitch = st.roll = st.rollV = st.pitchV = st.yawR = st.yawRV = 0;
+    st.under = 1e9;
     st.pathI = 0;
     st.pathMax = 0;
     st.vPath = 1e9;
@@ -588,10 +591,15 @@ export function Plane({
           const need = Math.sqrt(2 * R * Math.max(0, side - 9)) * 0.85;
           if (along > 6 || (side > 14 && -along < need) || st.pos.y - gt.pos.y > 24 + Math.max(0, -along) * 0.45) st.gateBack = true;
           else if (st.gateBack && along < -D * 0.7) st.gateBack = false;
-          const to = st.gateBack ? -D : Math.min(along + Math.max(45, R * 1.5), 60);
+          // (the mark comes nearer as the gate does: held a turning circle and a half ahead to the very end, the plane was
+          // still eight metres off the middle of the funeral's gate, and six off the sea's, when it went through)
+          const to = st.gateBack ? -D : Math.min(along + Math.max(45, Math.min(R * 1.5, -along * 0.6)), 60);
           tx = gt.pos.x + hgx * to;
           tz = gt.pos.z + hgz * to;
           ty = gt.pos.y - 2;
+          // (its height is taken as gently as ever, by the far mark: by the near one it was down at the gate's own height
+          // long before the way was)
+          aimD = Math.abs((st.gateBack ? to : Math.min(along + Math.max(45, R * 1.5), 60)) - along);
         } else st.gateBack = false;
         // (it has been round this gate a long while and is still not through: it is simply let through)
         // (it counts for less while the plane is eased down to a glide to wait for the gate's window: a gate with a long
@@ -611,7 +619,6 @@ export function Plane({
       const ax = THREE.MathUtils.clamp(-err * 1.5, -1, 1);
       if (Number.isNaN(aimY)) {
         aimY = ty;
-        aimD = Math.hypot(dx, dz);
       }
       const ay = THREE.MathUtils.clamp((Math.atan2(aimY - st.pos.y, aimD + 6) / 0.5) * 1.5, -1, 1);
       sx = sx * (1 - a) + ax * a;
@@ -771,6 +778,17 @@ export function Plane({
       g2 += (Math.max(Math.min(g0, st.pos.y - 3), at(st.speed * 2.0)) - g2) * k;
     }
     st.tunnel = tunnel;
+    // In a gate's own way, close to the path, the land to clear is the land under the way itself: the funeral's cave is cut
+    // through a mountain only as wide as its road, and a plane a few metres beside the middle read the rock overhead as its
+    // ground and was lifted twenty metres in the last of the cave, up to the crown of the gate.
+    st.under = 1e9;
+    if (gateway && !tunnel && path.pts.length > 4) {
+      const q = path.pts[Math.min(path.pts.length - 1, st.pathI)];
+      if (Math.hypot(q.x - lx, q.z - lz) < 18) st.under = ground(q.x, q.z);
+      g0 = Math.min(g0, st.under);
+      g1 = Math.min(g1, st.under);
+      g2 = Math.min(g2, st.under);
+    }
     if (tunnel) {
       g0 = Math.min(g0, st.pos.y - 3);
       g1 = Math.min(g1, st.pos.y - 3);
@@ -847,7 +865,7 @@ export function Plane({
     if (low > 0) st.pos.y += low3 * (2 + st.speed * 0.4) * dt * gk;
     if (st.pos.y < floor) st.pos.y = damp(st.pos.y, floor, 10, dt);
     // (never under the surface itself, however steep the land and however long the frame)
-    const gNow = tunnel ? Math.min(ground(st.pos.x - o.x, st.pos.z - o.z), st.pos.y - 5) : ground(st.pos.x - o.x, st.pos.z - o.z);
+    const gNow = Math.min(st.under, tunnel ? Math.min(ground(st.pos.x - o.x, st.pos.z - o.z), st.pos.y - 5) : ground(st.pos.x - o.x, st.pos.z - o.z));
     if (st.pos.y < gNow + 0.25 * gk) st.pos.y = gNow + 0.25 * gk;
     st.alt = st.pos.y - gNow;
     return edge;
@@ -965,9 +983,9 @@ export function Plane({
     repace(to);
     st.yaw += turn;
     st.camYaw += turn;
-    // (the mist goes with it; where the height was brought in toward the entry's it begins afresh instead of hanging apart from the wings)
-    if (Math.abs(st.pos.y - yRigid) < 0.3) trails.carry(M4);
-    else trails.reset();
+    // (the mist goes with it, by the plane's own move: where the height was brought in toward the entry's, so is the mist's)
+    M4.elements[13] += st.pos.y - yRigid;
+    trails.carry(M4);
     voyage.next = null;
     voyage.quick = true;
     swapWorld(to);
@@ -978,6 +996,7 @@ export function Plane({
     const o = originOf(to);
     const floor = groundAt(WORLDS[to], st.pos.x - o.x, st.pos.z - o.z) + 2;
     if (st.pos.y < floor) st.pos.y = floor;
+    st.under = 1e9;
     st.pathI = 0;
     st.pathMax = 0;
     st.vPath = 1e9;
@@ -1014,7 +1033,8 @@ export function Plane({
       st.speed = st.speedT = 0.6;
       st.t = 0;
       st.idle = 9;
-      st.pathI = 0;
+      st.under = 1e9;
+    st.pathI = 0;
       st.gateSide = -1;
     st.gateBack = false;
     st.gateWait = 0;
@@ -1082,7 +1102,8 @@ export function Plane({
       sync(dt, cam, Math.min(1.4, mist));
     },
     beginLand: (cam) => {
-      st.t = 0;
+      // (the flight's own clock runs on: started again here, in the middle of a flight's frame, it put the eye back at
+      // the desk's launch pose for that one frame, and set the eye's level a couple of degrees lower from then on)
       st.landT = 0;
       const far = voyage.cur !== "home" || st.pos.distanceTo(rest) > 80 || voyage.phase !== "open";
       st.landMode = far ? "cloud" : "near";

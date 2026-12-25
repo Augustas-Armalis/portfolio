@@ -771,7 +771,8 @@ function build(level: number) {
         uBloom: { value: 0.1 },
         uRays: { value: 0 },
         uRayCol: { value: new THREE.Color(1, 0.8, 0.6) },
-        uNight: SKY_U.uNight,
+        // (the grade's own night, eased after the sky's: see draw)
+        uNight: { value: 0 },
         uWarm: { value: 1 },
         uPx: { value: new THREE.Vector2() },
         tAo: { value: ao2.texture },
@@ -795,7 +796,7 @@ function build(level: number) {
   for (const [k, mat] of Object.entries(m)) mat.name = `post:${k}`;
   const targets = [full, half, dof, dof2, tile, tile2, ...down, ...up, mask, rays, ao, ao2, ldr, brush, sheet, ...hist, pick];
   // (hist: which of the two holds the frame before, whether it holds one at all, and how the camera saw the world then)
-  const past = { i: 0, ok: false, vp: new THREE.Matrix4(), eye: new THREE.Vector3(), q: new THREE.Quaternion(), at: 0, ray: 0 };
+  const past = { nightAt: 0, i: 0, ok: false, vp: new THREE.Matrix4(), eye: new THREE.Vector3(), q: new THREE.Quaternion(), at: 0, ray: 0 };
   return { quad, cam, full, half, dof, dof2, tile, tile2, down, up, mask, rays, ao, ao2, ldr, brush, sheet, sheetU, sheetOk: false, hist, past, pick, m, tri, targets, depthU, cocU, toneU, finishU, paint, steady, tail, warmed: 0, w: 0, h: 0 };
 }
 
@@ -1054,6 +1055,18 @@ export function Post({ level }: { level: number }) {
     }
 
     const c = p.m.comp.uniforms;
+    // The grade leans its shadows bluer at night. Through a gate's window the sky changes from a night to a day in one
+    // frame (the window already showed that world under its own light), but the grade is over the whole frame, and its
+    // step was the one thing seen at the crossing: the picture went from navy to grey-violet at a stroke. It follows the
+    // sky over a second and a half instead.
+    {
+      const nowN = performance.now();
+      const n = SKY_U.uNight.value;
+      const dtN = (nowN - p.past.nightAt) / 1000;
+      if (out || !p.past.nightAt || dtN > 1) c.uNight.value = n;
+      else c.uNight.value += (n - c.uNight.value) * (1 - Math.exp(-dtN * 2));
+      if (!out) p.past.nightAt = nowN;
+    }
     c.uBloom.value = 0.1 * (1 + SKY_U.uPulse.value * 0.35) * postCtl.bloom;
     c.uRays.value = rayK * 0.42 * postCtl.rays;
     (c.uRayCol.value as THREE.Color).copy(SKY_U.uGlow.value).lerp(WHITE, 0.35);
