@@ -1082,7 +1082,8 @@ export function Plane({
       sync(dt, cam, Math.min(1.4, mist));
     },
     beginLand: (cam) => {
-      st.t = 0;
+      // (the flight's own clock runs on: started again here, in the middle of a flight's frame, it put the eye back at
+      // the desk's launch pose for that one frame, and set the eye's level a couple of degrees lower from then on)
       st.landT = 0;
       const far = voyage.cur !== "home" || st.pos.distanceTo(rest) > 80 || voyage.phase !== "open";
       st.landMode = far ? "cloud" : "near";
