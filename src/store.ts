@@ -14,7 +14,13 @@ type OS = {
   // one desktop: this only says whether it's unlocked (the value is never shown)
   user: UserId | null;
   windows: Win[];
+  // the z of whatever is in front; the window that carries it has the focus (see frontApp)
   topZ: number;
+  // the desktop itself was clicked last: no window has the focus, the menu bar says Finder
+  desk: boolean;
+  setDesk: () => void;
+  // the z of an open Quick Look window, 0 when there is none (it takes part in the same order as the windows)
+  lookZ: number;
   sound: boolean;
   playing: string | null;
   palette: boolean;
@@ -119,6 +125,9 @@ export const useOS = create<OS>((set, get) => ({
   user: null,
   windows: [],
   topZ: 10,
+  desk: false,
+  setDesk: () => !get().desk && set({ desk: true }),
+  lookZ: 0,
   sound: true,
   playing: null,
   palette: false,
@@ -185,7 +194,7 @@ export const useOS = create<OS>((set, get) => ({
     const entry = phase === "login" ? "lock" : "boot";
     // unlocking brings the windows back as they were
     if (locked && user) return set({ phase: "login", locked: false, entry });
-    set({ user: "engineer", phase: "login", locked: false, entry, phoneApp: null, phoneBelow: [], phoneSwitcher: false, topZ: 11, windows: firstWindows() });
+    set({ user: "engineer", phase: "login", locked: false, entry, phoneApp: null, phoneBelow: [], phoneSwitcher: false, topZ: 11, desk: false, lookZ: 0, windows: firstWindows() });
   },
   lockScreen: () => set({ phase: "login", locked: true, palette: false, overlay: null, phoneApp: null, phoneBelow: [], phoneSwitcher: false, seamless: false }),
   sleep: (on) => set({ sleeping: on }),
@@ -203,6 +212,7 @@ export const useOS = create<OS>((set, get) => ({
     const found = windows.find((w) => w.id === id);
     set({
       topZ: z,
+      desk: false,
       launch: found ? get().launch : { id, t: Date.now() },
       windows: found ? windows.map((w) => (w.id === id ? { ...w, min: false, z } : w)) : [...windows, { id, z, min: false, max: false }],
     });
@@ -210,14 +220,12 @@ export const useOS = create<OS>((set, get) => ({
   // closing the front window hands focus to the next one down, like macOS
   close: (id) => {
     const windows = get().windows.filter((w) => w.id !== id);
-    set({ windows, topZ: Math.max(get().topZ, 11) });
-    const next = windows.filter((w) => !w.min).sort((a, b) => b.z - a.z)[0];
-    if (next) set({ topZ: next.z });
+    set({ windows, topZ: topOf(windows, get().lookZ) });
   },
   focus: (id) => {
-    const { windows, topZ } = get();
-    if (windows.find((w) => w.id === id)?.z === topZ) return;
-    set({ topZ: topZ + 1, windows: windows.map((w) => (w.id === id ? { ...w, z: topZ + 1 } : w)) });
+    const { windows, topZ, desk } = get();
+    if (windows.find((w) => w.id === id)?.z === topZ) return desk ? set({ desk: false }) : undefined;
+    set({ topZ: topZ + 1, desk: false, windows: windows.map((w) => (w.id === id ? { ...w, z: topZ + 1 } : w)) });
   },
   toggleMin: (id) => {
     const windows = get().windows.map((w) => (w.id === id ? { ...w, min: !w.min } : w));
@@ -225,10 +233,9 @@ export const useOS = create<OS>((set, get) => ({
     // minimising hands focus on; restoring brings the window to the front
     if (me && !me.min) {
       const z = get().topZ + 1;
-      return set({ topZ: z, windows: windows.map((w) => (w.id === id ? { ...w, z } : w)) });
+      return set({ topZ: z, desk: false, windows: windows.map((w) => (w.id === id ? { ...w, z } : w)) });
     }
-    const next = windows.filter((w) => !w.min).sort((a, b) => b.z - a.z)[0];
-    set({ windows, ...(next ? { topZ: next.z } : {}) });
+    set({ windows, topZ: topOf(windows, get().lookZ) });
   },
   toggleMax: (id) => set({ windows: get().windows.map((w) => (w.id === id ? { ...w, max: !w.max } : w)) }),
   setSound: (on) => set({ sound: on }),
@@ -268,11 +275,16 @@ export const useOS = create<OS>((set, get) => ({
 // The session is up: signed in and not locked (the desktop on a Mac, the home screen on a phone).
 export const isUp = (s: { phase: Phase; user: UserId | null; locked: boolean }) => s.phase !== "room" && !!s.user && !s.locked;
 
-// The app that is focused right now (top of the stack, not minimised).
-export function focusedApp(windows: Win[]): AppId | null {
-  const live = windows.filter((w) => !w.min);
-  if (!live.length) return null;
-  return live.reduce((a, b) => (a.z > b.z ? a : b)).id;
+// The highest z among what is on screen: that one is in front.
+function topOf(windows: Win[], lookZ: number) {
+  return windows.reduce((z, w) => (w.min ? z : Math.max(z, w.z)), Math.max(10, lookZ));
+}
+
+// The app in front: the one the menu bar names and the keyboard belongs to. None when the desktop was clicked, when
+// every window is minimised, or when Quick Look is over them.
+export function frontApp(s: { windows: Win[]; topZ: number; desk: boolean }): AppId | null {
+  if (s.desk) return null;
+  return s.windows.find((w) => !w.min && w.z === s.topZ)?.id ?? null;
 }
 
 // The picture in use. Until one is chosen the Mac gets the first and the phone a calmer one: icon labels and
