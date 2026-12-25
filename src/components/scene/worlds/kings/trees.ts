@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { buildTree, makeLeafTexture } from "../../home/trees";
 import { rng } from "../kit";
 import { KINGS, WORLDS, groundAt } from "../voyage";
-import { GLSL_END, GLSL_KINGS, KINGS_UNIFORMS } from "./light";
+import { AIR_AT_VERT, AIR_IN, GLSL_END, GLSL_KINGS, GLSL_KINGS_VERT, KINGS_UNIFORMS } from "./light";
 import { inGlade } from "./procession";
 import { aisleClear, aisleX } from "./wood";
 
@@ -22,7 +22,7 @@ function makeNightLeafMaterial(leaves: THREE.Texture) {
     // (the leaf cards are set and turned as the home field sets them: see makeHomeTreeMaterial)
     vertexShader: /* glsl */ `
       attribute vec3 aCol; attribute float aFol; attribute vec2 aCorner; attribute vec4 aLeaf; attribute float aSeed;
-      uniform float uTime;
+      ${GLSL_KINGS_VERT}
       varying vec3 vWorld; varying vec3 vN; varying vec3 vCol; varying float vFol; varying float vH; varying vec3 vLocal;
       varying vec2 vUv; varying vec2 vOff; varying vec2 vLeaf; varying float vSeed;
       void main(){
@@ -46,6 +46,7 @@ function makeNightLeafMaterial(leaves: THREE.Texture) {
         wp += (R * cr.x + U * cr.y) * aLeaf.x * sc;
         vWorld = wp; vLocal = position; vN = normalize(wn); vCol = aCol; vSeed = aSeed;
         vFol = aFol; vH = h / sc; vUv = aCorner; vOff = cr; vLeaf = aLeaf.zw;
+        ${AIR_AT_VERT}
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -53,6 +54,7 @@ function makeNightLeafMaterial(leaves: THREE.Texture) {
       varying vec3 vWorld; varying vec3 vN; varying vec3 vCol; varying float vFol; varying float vH; varying vec3 vLocal;
       varying vec2 vUv; varying vec2 vOff; varying vec2 vLeaf; varying float vSeed;
       ${GLSL_KINGS}
+      ${AIR_IN}
       void main(){
         vec3 n = normalize(vN);
         vec3 alb = vCol;
@@ -81,13 +83,13 @@ function makeNightLeafMaterial(leaves: THREE.Texture) {
           alb *= (0.8 + 0.4 * vnoise(vec2(atan(vLocal.z, vLocal.x) * 4.0, vLocal.y * 1.3))) * 0.5;
         }
         vec2 dl = domeLight(vWorld, n);
-        float att = dl.y * domeVis(vWorld);
+        float att = dl.y * vVis;
         // (a leaf is thin: the light comes through a crown as well as falling on it)
         float wrap = mix(clamp(dl.x * 0.7 + 0.3, 0.0, 1.0), abs(dl.x) * 0.55 + 0.45, fol);
         vec3 col = alb * (coolFill(n) * mix(0.4, 1.0, ao) + DOME_WARM * att * wrap * 3.4 * mix(0.6, 1.0, ao));
         // the foot stands in its own shade
         col *= mix(0.45, 1.0, smoothstep(0.0, 1.6, vH));
-        gl_FragColor = vec4(kingsAir(col, vWorld), cov);
+        gl_FragColor = vec4(airV(col), cov);
         ${GLSL_END}
       }`,
   });

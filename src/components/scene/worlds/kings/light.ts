@@ -106,7 +106,8 @@ float domeBeams(vec3 v){
 }
 
 // everything is seen through the mist, and the light hangs in it (ro: where it is seen from)
-vec3 airFrom(vec3 col, vec3 ro, vec3 P){
+// (what it adds, and in w how much of what lies behind it still comes through)
+vec4 airParts(vec3 ro, vec3 P){
   vec3 rd = P - ro; float len = length(rd); rd /= max(len, 0.001);
   float m0 = mistAt(ro + rd * (len * 0.14));
   float m1 = mistAt(ro + rd * (len * 0.5));
@@ -117,7 +118,7 @@ vec3 airFrom(vec3 col, vec3 ro, vec3 P){
   vec3 fc = mix(vec3(0.02, 0.043, 0.05), vec3(0.006, 0.013, 0.019), smoothstep(0.0, 0.55, rd.y));
   // (looking down into the floor of the wood it is the brown-black of the trunks, not the night's blue)
   fc = mix(fc, vec3(0.021, 0.019, 0.016), smoothstep(0.02, -0.22, rd.y)) * uFogK.w;
-  col = col * T + fc * (1.0 - T);
+  vec3 add = fc * (1.0 - T);
   // the warmth gathered along the line
   vec3 C = uDome + vec3(0.0, uR * 0.4, 0.0);
   vec3 oc = ro - C; float b = dot(oc, rd);
@@ -132,8 +133,9 @@ vec3 airFrom(vec3 col, vec3 ro, vec3 P){
   k *= exp(-od * (tc / max(len, 0.001)) * 0.6);
   // it does not light the air beneath the dish
   k *= mix(0.2, 1.0, smoothstep(-0.7, 0.15, q.y / max(sqrt(p2), 1.0)));
-  return col + DOME_WARM * gathered * k * uR * 0.082 * (1.0 + uPulse * 0.25) * (1.0 + 0.05 * sin(uTime * 0.38)) * uEvt.x;
+  return vec4(add + DOME_WARM * gathered * k * uR * 0.082 * (1.0 + uPulse * 0.25) * (1.0 + 0.05 * sin(uTime * 0.38)) * uEvt.x, T);
 }
+vec3 airFrom(vec3 col, vec3 ro, vec3 P){ vec4 a = airParts(ro, P); return col * a.w + a.rgb; }
 vec3 kingsAir(vec3 col, vec3 P){ return airFrom(col, cameraPosition, P); }
 
 // ---- the hand ----
@@ -158,6 +160,14 @@ vec3 coolFill(vec3 n){
 `;
 
 export const GLSL_KINGS = GLSL_NOISE + GLSL_SKY + GLSL_KINGS_CORE;
+
+// The mist and the light hanging in it cost some fourteen noises a point, and they change slowly over the wood. What is
+// finely modelled (a leaf, a king, a trunk's bark) works them out at its corners instead of at every pixel: in a crown
+// of leaves a dozen deep that was a third of the whole frame. The vertex shader takes GLSL_KINGS_VERT and ends with
+// AIR_AT_VERT (once vWorld is set); the fragment shader takes AIR_IN and lays the air with airV, the kings' shade with vVis.
+export const GLSL_KINGS_VERT = GLSL_KINGS.replace(/vec3 bumpN\([\s\S]*?\n}\n/, "") + "varying vec4 vAir; varying float vVis;\n";
+export const AIR_AT_VERT = "vAir = airParts(cameraPosition, vWorld); vVis = domeVis(vWorld);";
+export const AIR_IN = "varying vec4 vAir; varying float vVis;\nvec3 airV(vec3 col){ return col * vAir.w + vAir.rgb; }\n";
 
 export const GLSL_END = /* glsl */ `
   #include <tonemapping_fragment>

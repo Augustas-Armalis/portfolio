@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { noise2, rng, type Halo, type V3 } from "../kit";
 import { KINGS, KINGS_WATER, WORLDS, groundAt } from "../voyage";
-import { BY, GLSL_END, GLSL_KINGS, KINGS_UNIFORMS, R } from "./light";
+import { AIR_AT_VERT, AIR_IN, BY, GLSL_END, GLSL_KINGS, GLSL_KINGS_VERT, KINGS_UNIFORMS, R } from "./light";
 import { DOOR, DOOR_TREE, doorPoint, inGlade } from "./procession";
 
 // The wood. Old trunks thick as towers, fluted and buttressed at the foot, that lean and turn as they rise
@@ -861,11 +861,13 @@ export function makeWoodMaterial() {
     uniforms: { ...KINGS_UNIFORMS },
     vertexShader: /* glsl */ `
       attribute vec4 aCol; attribute vec2 aTex;
+      ${GLSL_KINGS_VERT}
       varying vec3 vWorld; varying vec3 vN; varying vec4 vCol; varying vec2 vTex;
-      void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vCol = aCol; vTex = aTex; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; ${AIR_AT_VERT} vN = normalize(mat3(modelMatrix) * normal); vCol = aCol; vTex = aTex; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: /* glsl */ `
       varying vec3 vWorld; varying vec3 vN; varying vec4 vCol; varying vec2 vTex;
       ${GLSL_KINGS}
+      ${AIR_IN}
       void main(){
         vec3 n = normalize(vN);
         if (!gl_FrontFacing) n = -n;
@@ -942,7 +944,7 @@ export function makeWoodMaterial() {
 
         n = bumpN(n, vWorld, h, 1.0);
         vec2 dl = domeLight(vWorld, n);
-        float att = dl.y * domeVis(vWorld);
+        float att = dl.y * vVis;
         // (a frond is thin: the light comes through it as well as falling on it)
         float wrap = mix(clamp(dl.x * 0.7 + 0.3, 0.0, 1.0), abs(dl.x) * 0.7 + 0.3, isFern);
         // the feet of the wood stand in their own shade
@@ -959,7 +961,7 @@ export function makeWoodMaterial() {
         // high in the vault the boughs take a little of the towns' own light, here and there, from beneath
         col += alb * vec3(1.0, 0.52, 0.22) * smoothstep(0.56, 0.84, vnoise(vWorld.xz * 0.017 + vWorld.y * 0.011 + 5.0)) * smoothstep(70.0, 150.0, vWorld.y) * (0.3 + 0.7 * clamp(-n.y, 0.0, 1.0)) * 0.4 * isBark;
         col += emit;
-        gl_FragColor = vec4(kingsAir(col, vWorld), 1.0);
+        gl_FragColor = vec4(airV(col), 1.0);
         ${GLSL_END}
       }`,
   });

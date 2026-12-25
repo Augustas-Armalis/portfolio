@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { noise2, type V3 } from "../kit";
 import { Clay, type Paint } from "../sculpt";
 import { KINGS, ORIGIN } from "../voyage";
-import { BY, GLSL_END, GLSL_KINGS, KINGS_UNIFORMS, R } from "./light";
+import { AIR_AT_VERT, AIR_IN, BY, GLSL_END, GLSL_KINGS, GLSL_KINGS_VERT, KINGS_UNIFORMS, R } from "./light";
 
 // The two kings, each built up in clay the size of a hill, from his painting.
 //
@@ -415,14 +415,15 @@ export function makeKingMaterial(k: King, map: THREE.Texture | null = null) {
     uniforms: { ...KINGS_UNIFORMS, ...kingUniforms(k, map) },
     vertexShader: /* glsl */ `
       attribute vec4 aCol; attribute vec2 aPat; attribute vec4 aWhat; attribute float aAO;
-      uniform float uTime; uniform float uR;
+      ${GLSL_KINGS_VERT}
       varying vec3 vWorld; varying vec3 vObj; varying vec3 vN; varying vec4 vCol; varying vec2 vPat; varying vec4 vWhat; varying float vAO;
-      ${GLSL_ALIVE}
+      ${GLSL_ALIVE.replace(" uniform vec4 uEvt;", "")}
       void main(){
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vObj = wp.xyz;
         wp.xyz = alive(wp.xyz, uTime, uR);
         vWorld = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vCol = aCol; vPat = aPat; vWhat = aWhat; vAO = aAO;
+        ${AIR_AT_VERT}
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */ `
@@ -430,6 +431,7 @@ export function makeKingMaterial(k: King, map: THREE.Texture | null = null) {
       uniform vec2 uAxis; uniform float uSide; uniform vec3 uHeadC; uniform vec3 uHeadF; uniform vec3 uCrownUp; uniform vec2 uHairDir; uniform float uFaceShade;
       uniform vec4 uWinCloth; uniform vec4 uWinHair; uniform vec4 uWinSkin;
       ${GLSL_KINGS}
+      ${AIR_IN}
       ${GLSL_PAINT}
       float lineAA(float x, float w, float fw){ return 1.0 - smoothstep(w - fw, w + fw, abs(x)); }
       ${
@@ -634,7 +636,7 @@ export function makeKingMaterial(k: King, map: THREE.Texture | null = null) {
         col += thread * stitched * att * (0.05 + 0.2 * pow(max(dot(n, normalize(Ld + V)), 0.0), 10.0)) * clamp(dl.x + 0.3, 0.0, 1.0);
         // the bodies go down into the dark
         col *= mix(0.42, 1.0, smoothstep(uDome.y - uR * 3.2, uDome.y - uR * 0.5, vWorld.y));
-        gl_FragColor = vec4(kingsAir(col, vWorld), 1.0);
+        gl_FragColor = vec4(airV(col), 1.0);
         ${GLSL_END}
       }`,
   });
