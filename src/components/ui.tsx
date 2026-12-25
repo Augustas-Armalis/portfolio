@@ -1210,67 +1210,6 @@ export function Glass({ tone, className = "", children, ...rest }: { tone: Glass
   );
 }
 
-// ---------- context menu (right-click), drawn in a portal so window transforms never clip or offset it ----------
-export type MenuAction = { label: string; run: () => void; hint?: string; icon?: SymIcon } | "sep";
-export function useContextMenu() {
-  const [m, setM] = useState<{ x: number; y: number; items: MenuAction[] } | null>(null);
-  useEffect(() => {
-    if (!m) return;
-    const off = () => setM(null);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && off();
-    window.addEventListener("pointerdown", off);
-    window.addEventListener("keydown", esc);
-    window.addEventListener("blur", off);
-    return () => {
-      window.removeEventListener("pointerdown", off);
-      window.removeEventListener("keydown", esc);
-      window.removeEventListener("blur", off);
-    };
-  }, [m]);
-  // `anchor`: the box of the thing the menu belongs to (a Dock icon): the menu then stands centred above it
-  const open = (e: React.MouseEvent, items: MenuAction[], anchor?: DOMRect) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const h = items.reduce((a, it) => a + (it === "sep" ? 11 : 24), 10);
-    const x = Math.max(8, Math.min(anchor ? anchor.left + anchor.width / 2 - 100 : e.clientX, window.innerWidth - 208));
-    const y = anchor ? Math.max(32, anchor.top - h - 10) : Math.min(e.clientY, window.innerHeight - h - 8);
-    setM({ x, y, items });
-  };
-  const node =
-    m && typeof document !== "undefined"
-      ? createPortal(
-          <div
-            onPointerDown={(e) => e.stopPropagation()}
-            data-glass=""
-            style={{ left: m.x, top: m.y }}
-            className={`${glass("pop")} fixed z-[5000] w-[200px] rounded-[8px] p-[5px]`}
-          >
-            {m.items.map((it, i) =>
-              it === "sep" ? (
-                <div key={i} className="mx-[8px] my-[5px] h-px bg-black/[0.1]" />
-              ) : (
-                <button
-                  type="button"
-                  key={i}
-                  onClick={() => {
-                    setM(null);
-                    it.run();
-                  }}
-                  className="flex h-[24px] w-full items-center gap-[7px] rounded-[7px] px-[8px] text-left text-[13px] leading-none tracking-[-0.003em] text-ink hov:hover:bg-[#0A84FF] hov:hover:text-white"
-                >
-                  {m.items.some((x) => x !== "sep" && x.icon) && <span className="flex h-4 w-4 shrink-0 items-center justify-center">{it.icon && <Sym icon={it.icon} size={15} />}</span>}
-                  <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                  {it.hint && <span className="opacity-45">{it.hint}</span>}
-                </button>
-              ),
-            )}
-          </div>,
-          document.body,
-        )
-      : null;
-  return { open, node };
-}
-
 // ---------- OS sounds ----------
 // The OS makes almost no sound: only the boot chime (Restart) and Shut Down, by request. Everything else is silent.
 // Both go through sfx(); the engine (src/lib/sfx.ts) plugs in once with registerSfx(), and the Sound switch
