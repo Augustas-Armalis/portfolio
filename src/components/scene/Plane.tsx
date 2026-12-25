@@ -187,6 +187,7 @@ export function Plane({
       idle: 9, // seconds since the controls were last touched
       pathI: 0,
       pathMax: 0, // the farthest along the path the plane has been (the way back never snaps to an earlier lap or a lower switchback)
+      under: 1e9, // in a gate's own way: the height of the land under the way, which is all there is to clear there
       tunnel: false, // the way here runs under the land (a cave): the ground is not the mountain over it
       vPath: 1e9, // the speed the bends and the end of the path allow while the quiet hand flies (m/s)
       seek: 0,
@@ -326,6 +327,7 @@ export function Plane({
     let g = id === "home" ? homeGround(want.x, want.z) : groundAt(WORLDS[id], want.x - o.x, want.z - o.z);
     // (in a tunnel under the mountain the lens is not lifted over it)
     if (st.tunnel) g = Math.min(g, st.pos.y - 4);
+    g = Math.min(g, st.under);
     const need = Math.max(0, g + 0.9 - want.y);
     if (st.snap) st.camLift = need;
     else spring2(st, "camLift", "camLiftV", need, 7, dt);
@@ -773,6 +775,17 @@ export function Plane({
       g2 += (Math.max(Math.min(g0, st.pos.y - 3), at(st.speed * 2.0)) - g2) * k;
     }
     st.tunnel = tunnel;
+    // In a gate's own way, close to the path, the land to clear is the land under the way itself: the funeral's cave is cut
+    // through a mountain only as wide as its road, and a plane a few metres beside the middle read the rock overhead as its
+    // ground and was lifted twenty metres in the last of the cave, up to the crown of the gate.
+    st.under = 1e9;
+    if (gateway && !tunnel && path.pts.length > 4) {
+      const q = path.pts[Math.min(path.pts.length - 1, st.pathI)];
+      if (Math.hypot(q.x - lx, q.z - lz) < 18) st.under = ground(q.x, q.z);
+      g0 = Math.min(g0, st.under);
+      g1 = Math.min(g1, st.under);
+      g2 = Math.min(g2, st.under);
+    }
     if (tunnel) {
       g0 = Math.min(g0, st.pos.y - 3);
       g1 = Math.min(g1, st.pos.y - 3);
@@ -849,7 +862,7 @@ export function Plane({
     if (low > 0) st.pos.y += low3 * (2 + st.speed * 0.4) * dt * gk;
     if (st.pos.y < floor) st.pos.y = damp(st.pos.y, floor, 10, dt);
     // (never under the surface itself, however steep the land and however long the frame)
-    const gNow = tunnel ? Math.min(ground(st.pos.x - o.x, st.pos.z - o.z), st.pos.y - 5) : ground(st.pos.x - o.x, st.pos.z - o.z);
+    const gNow = Math.min(st.under, tunnel ? Math.min(ground(st.pos.x - o.x, st.pos.z - o.z), st.pos.y - 5) : ground(st.pos.x - o.x, st.pos.z - o.z));
     if (st.pos.y < gNow + 0.25 * gk) st.pos.y = gNow + 0.25 * gk;
     st.alt = st.pos.y - gNow;
     return edge;
