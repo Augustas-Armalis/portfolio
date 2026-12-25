@@ -6,9 +6,9 @@ import { motion } from "motion/react";
 import { ArrowUpRight, Check, Gauge, Info, Power, Send, Trash2, Undo2, UserRound, Wallpaper, Contrast } from "lucide-react";
 import { Sym } from "../symbols";
 import { useEffect, useRef, useState } from "react";
-import { about, apps, CONTACTS, desktopItems, allApps, owner, projectApps, projects, timeline, wallpapers, webstern, type AppId } from "@/content";
+import { about, apps, CONTACTS, allApps, owner, projectApps, projects, timeline, wallpapers, webstern, type AppId } from "@/content";
 import MusicShader from "../scene/MusicShader";
-import { DeskArt, Monogram } from "../shell";
+import { DeskArt, Monogram, useDeskItems } from "../shell";
 import { useOS, useWallpaperIndex } from "@/store";
 import { FPS_CHOICES, FPS_LABELS, PRESET_LABELS, QUALITY_LABELS, RES_CHOICES, RES_LABELS, setFrameCap, setQualityChoice, setQualityLevel, setResolution, useQuality, useQualityChoice, useQualitySettings, type Preset, type QualityChoice, type Res } from "@/lib/quality";
 import { Btn, Button, IconTile, List, ListRow, M, reducedMotion, SectionHeader, Squircle, sfx, SplitView, Switch, Toolbar, useChrome } from "../ui";
@@ -23,7 +23,8 @@ export function TrashApp() {
   const emptyTrash = useOS((s) => s.emptyTrash);
   const ctx = useContextMenu();
   const [sel, setSel] = useState<string | null>(null);
-  const items = trash.map((id) => desktopItems.find((d) => d.id === id)).filter((x): x is NonNullable<typeof x> => !!x);
+  const all = useDeskItems();
+  const items = trash.flatMap((id) => all.find((d) => d.id === id) ?? []);
   return (
     <div className="flex h-full min-h-0 flex-col" onPointerDown={() => setSel(null)}>
       <Toolbar title="Trash" sub={items.length ? `${items.length} item${items.length > 1 ? "s" : ""}` : undefined}>
@@ -32,7 +33,7 @@ export function TrashApp() {
             Put Back
           </Button>
         )}
-        <Button size="sm" icon={<Sym icon={Trash2} size={14} weight="medium" />} onClick={() => items.length && (emptyTrash())}>
+        <Button size="sm" icon={<Sym icon={Trash2} size={14} weight="medium" />} disabled={!items.length} onClick={emptyTrash}>
           Empty
         </Button>
       </Toolbar>
@@ -43,10 +44,10 @@ export function TrashApp() {
               type="button"
               key={it.id}
               onPointerDown={(e) => (e.stopPropagation(), setSel(it.id))}
-              onDoubleClick={() => (putBack([it.id]))}
+              onDoubleClick={() => putBack([it.id])}
               onContextMenu={(e) => {
                 setSel(it.id);
-                ctx.open(e, [{ label: "Put Back", icon: Undo2, run: () => (putBack([it.id])) }, "sep", { label: "Empty Trash", icon: Trash2, run: () => (emptyTrash()) }]);
+                ctx.open(e, [{ label: "Put Back", icon: Undo2, run: () => putBack([it.id]) }, "sep", { label: "Empty Trash", icon: Trash2, run: emptyTrash }]);
               }}
               className="flex flex-col items-center gap-1 outline-none"
             >
@@ -269,7 +270,9 @@ const introRows = (): React.ReactNode[] => [
 ];
 
 export function Terminal() {
-  const { open, setSound, sound, openPhoneApp, isMobile } = useOS();
+  const sound = useOS((s) => s.sound);
+  const isMobile = useOS((s) => s.isMobile);
+  const { open, setSound, openPhoneApp } = useOS.getState();
   const { compact } = useChrome();
   const [lines, setLines] = useState<TermLine[]>([]);
   const [v, setV] = useState("");
@@ -621,7 +624,9 @@ function canWebGL() {
 
 export function SettingsApp() {
   const wallpaper = useWallpaperIndex();
-  const { sound, setSound, setWallpaper, appearance, setAppearance, reduceEffects, setReduceEffects, shutdown } = useOS();
+  const appearance = useOS((s) => s.appearance);
+  const reduceEffects = useOS((s) => s.reduceEffects);
+  const { setWallpaper, setAppearance, setReduceEffects, shutdown } = useOS.getState();
   const { compact } = useChrome();
   const sel = useOS((s) => s.settingsPane);
   const setSel = useOS((s) => s.setSettingsPane);
