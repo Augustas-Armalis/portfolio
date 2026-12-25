@@ -12,7 +12,8 @@ import { useOS, type Win } from "@/store";
 import { AppIcon } from "./Apps";
 import { Sym } from "./symbols";
 import { M } from "./ui";
-import { DOCK_SPACE, frameOf, type Slot } from "./Window";
+import { frameOf, type Slot } from "./Window";
+import { DOCK_SPACE } from "./windowMotion";
 
 type Place = Slot & { w: number; h: number };
 const GAP = 36;

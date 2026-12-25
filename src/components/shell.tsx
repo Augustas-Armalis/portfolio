@@ -5,13 +5,20 @@
 // whole shell in for a picture.
 
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { owner, resume, type AppId, type DeskItem } from "@/content";
+import { desktopItems, owner, resume, type AppId, type DeskItem } from "@/content";
 import { useOS } from "@/store";
 import { AppIcon, DocArt, FolderArt } from "./icons";
 import { SystemBootMark } from "./Mark";
 import { EASE_OUT, sfx } from "./ui";
+
+// Everything that is or was on the desktop: his files, and the pictures dropped there this visit. The desktop shows
+// the ones that are not in the Trash; the Trash shows the ones that are.
+export function useDeskItems(): DeskItem[] {
+  const files = useOS((s) => s.files);
+  return useMemo(() => [...desktopItems, ...files.map((f) => ({ id: f.id, name: f.name, kind: "image" as const, open: { look: "image" as const, src: f.src } }))], [files]);
+}
 
 // Now-playing bars. A CSS animation on transform only: it runs on the compositor for as long as music plays,
 // instead of a script laying three bars out again every frame.
@@ -161,7 +168,7 @@ export function BootScreen({ at }: { at: number }) {
   );
 }
 
-// Sleep (black until a click) and Restart (the boot frame, then the lock screen).
+// Sleep (black until it is woken) and Restart (the boot frame, then the lock screen).
 // It is drawn on <body>, outside whichever screen asked for it: the desktop and the lock screen each render one,
 // and the screen under it is swapped (and cross-faded) while it is up, which must not show through or restart it.
 export function PowerOverlay() {
@@ -179,6 +186,27 @@ export function PowerOverlay() {
     const t = window.setTimeout(() => sfx("boot"), wait);
     return () => window.clearTimeout(t);
   }, [restarting, restartAt]);
+  // it wakes like a display: a key, a click, or the mouse being moved (moved, not nudged as the hand leaves it)
+  useEffect(() => {
+    if (!sleeping) return;
+    const t0 = performance.now();
+    let far = 0;
+    const wake = (e: Event) => {
+      if (performance.now() - t0 < 500) return;
+      e.preventDefault();
+      e.stopPropagation();
+      sleep(false);
+    };
+    const move = (e: PointerEvent) => {
+      if (performance.now() - t0 > 900 && (far += Math.hypot(e.movementX, e.movementY)) > 12) sleep(false);
+    };
+    window.addEventListener("keydown", wake, true);
+    window.addEventListener("pointermove", move);
+    return () => {
+      window.removeEventListener("keydown", wake, true);
+      window.removeEventListener("pointermove", move);
+    };
+  }, [sleeping, sleep]);
   // already black when this copy mounts under a restart in progress: no second fade
   const [late] = useState(() => restarting && Date.now() - restartAt > 200);
   if (!host) return null;

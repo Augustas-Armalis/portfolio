@@ -9,7 +9,9 @@ import type { AppId } from "@/content";
 export type Box = { x: number; y: number; w: number; h: number };
 
 let last: { el: Element; t: number } | null = null;
-const homes = new Map<AppId, Element>();
+// app windows, and the Quick Look window
+type Opener = AppId | "look";
+const homes = new Map<Opener, Element>();
 const dock = new Map<AppId, () => Box | null>();
 
 // the picture inside the pressed thing (an icon in a row), or the thing itself. A menu or a search result is gone
@@ -43,16 +45,16 @@ const boxOf = (el: Element): Box | null => {
 };
 
 /** Called by a window as it opens: remembers what opened it, and says where that is. */
-export function openedFrom(id: AppId): Box | null {
+export function openedFrom(id: Opener): Box | null {
   const el = last && performance.now() - last.t < 700 ? last.el : null;
   if (el) homes.set(id, el);
   else homes.delete(id);
-  return (el && boxOf(el)) ?? dockBox(id);
+  return (el && boxOf(el)) ?? (id === "look" ? null : dockBox(id));
 }
 /** Where a closing window goes: back to what opened it, else its Dock icon. */
-export function homeOf(id: AppId): Box | null {
+export function homeOf(id: Opener): Box | null {
   const el = homes.get(id);
-  return (el && boxOf(el)) ?? dockBox(id);
+  return (el && boxOf(el)) ?? (id === "look" ? null : dockBox(id));
 }
 
 /** The Dock says where each of its icons rests (their places at rest, whatever the magnification is doing). */

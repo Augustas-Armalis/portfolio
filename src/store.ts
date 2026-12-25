@@ -21,6 +21,7 @@ type OS = {
   setDesk: () => void;
   // the z of an open Quick Look window, 0 when there is none (it takes part in the same order as the windows)
   lookZ: number;
+  look: (open: boolean) => void;
   sound: boolean;
   playing: string | null;
   palette: boolean;
@@ -53,11 +54,9 @@ type OS = {
   introOff: boolean;
   // chosen desktop picture (index into wallpapers); -1 until one is chosen, which means the default for the device
   wallpaper: number;
-  // Light, Dark or Auto (follows the system); icons can be tinted
+  // Light, Dark or Auto (follows the system)
   appearance: "light" | "dark" | "auto";
-  tintedIcons: boolean;
   setAppearance: (a: "light" | "dark" | "auto") => void;
-  setTintedIcons: (on: boolean) => void;
   // Reduce effects: glass becomes a solid material and the large motions become fades
   reduceEffects: boolean;
   setReduceEffects: (on: boolean) => void;
@@ -128,6 +127,13 @@ export const useOS = create<OS>((set, get) => ({
   desk: false,
   setDesk: () => !get().desk && set({ desk: true }),
   lookZ: 0,
+  // Quick Look comes to the front, or goes and hands the focus to the window under it
+  look: (open) => {
+    const { topZ, lookZ, windows, desk } = get();
+    if (!open) return lookZ ? set({ lookZ: 0, topZ: topOf(windows, 0) }) : undefined;
+    if (lookZ && lookZ === topZ) return desk ? set({ desk: false }) : undefined;
+    set({ topZ: topZ + 1, lookZ: topZ + 1, desk: false });
+  },
   sound: true,
   playing: null,
   palette: false,
@@ -145,14 +151,12 @@ export const useOS = create<OS>((set, get) => ({
   introOff: false,
   wallpaper: -1,
   appearance: "light",
-  tintedIcons: false,
   setAppearance: (a) => {
     set({ appearance: a });
     try {
       localStorage.setItem("aos.appearance", a);
     } catch {}
   },
-  setTintedIcons: (on) => set({ tintedIcons: on }),
   reduceEffects: false,
   setReduceEffects: (on) => {
     set({ reduceEffects: on });

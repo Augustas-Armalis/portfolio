@@ -11,18 +11,18 @@
 // was going: a window can be sent somewhere else in the middle of any move. React only hears about places a window
 // comes to rest in, never about the way there.
 
-import { animate, motion, useIsPresent, useMotionValue, usePresence, useTransform, type AnimationPlaybackControls } from "motion/react";
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { motion, useIsPresent, useMotionValue, usePresence } from "motion/react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { apps, minSize, type AppId } from "@/content";
-import { frontApp, isUp, useOS, type Win } from "@/store";
+import { useOS, type Win } from "@/store";
 import { AppView } from "./Apps";
+import { WindowApp } from "./keys";
 import { dockBox, homeOf, openedFrom, type Box } from "./origin";
-import { Chrome, M, reducedMotion } from "./ui";
+import { Chrome, M } from "./ui";
 import { EDGES, EDGE_CURSOR, EDGE_ZONE, clampMove, pointerGesture, resizeRect, type Bounds, type Edge, type Rect } from "./windowFrame";
+import { DOCK_SPACE, MENUBAR, paintFrame, towards, useFlight, useZoom } from "./windowMotion";
 
-export const MENUBAR = 24;
-export const DOCK_SPACE = 92;
 // the welcome note's width: the first window stands beside it
 export const NOTE_W = 300;
 const MIN_W = 320;
@@ -92,18 +92,6 @@ function place(id: AppId, W: number, H: number): Rect {
   return step({ left: Math.round(x0), top: Math.round((H - DOCK_SPACE - h) * 0.42), w, h });
 }
 
-// ---------- the keyboard belongs to the window in front ----------
-const WindowApp = createContext<AppId | null>(null);
-/** Whether this app has the keyboard: its window is in front and nothing is open over the desktop. On the phone the app on screen always has it. */
-export function useHasKeys() {
-  const id = useContext(WindowApp);
-  return useCallback(() => {
-    const s = useOS.getState();
-    if (!isUp(s) || s.palette || s.overlay || s.sleeping) return false;
-    return id === null || frontApp(s) === id;
-  }, [id]);
-}
-
 const LIGHTS = [
   { k: "close", label: "Close", c: "#FF5F57", g: "M3 3l6 6M9 3l-6 6" },
   { k: "min", label: "Minimise", c: "#FEBC2E", g: "M2.5 6h7" },
@@ -136,7 +124,6 @@ export const Window = memo(function Window({ win, area, focused, slot }: { win: 
   const here = useIsPresent();
   const [, gone] = usePresence();
   const outer = useRef<HTMLDivElement>(null);
-  const flyer = useRef<HTMLDivElement>(null);
   const areaSize = useCallback(() => ({ W: area.current?.clientWidth ?? window.innerWidth, H: area.current?.clientHeight ?? window.innerHeight - MENUBAR }), [area]);
   const [rect, setRectState] = useState<Rect>(() => {
     const { W, H } = areaSize();
@@ -157,45 +144,11 @@ export const Window = memo(function Window({ win, area, focused, slot }: { win: 
   const y = useMotionValue(0);
 
   // ----- fly: open, minimise, restore, close, the overview -----
-  const tx = useMotionValue(0);
-  const ty = useMotionValue(0);
-  const ts = useMotionValue(1);
-  const op = useMotionValue(0);
-  const flights = useRef<AnimationPlaybackControls[]>([]);
-  // from the window's own centre to somewhere on screen, at the size of the thing there
+  const { flyer, from, fly, style: flight } = useFlight();
+  const zoomedFrame = () => ({ left: 0, top: 0, w: areaSize().W, h: areaSize().H - DOCK_SPACE });
   const toBox = (b: Box | null) => {
-    const f = frames.get(id) ?? rect;
-    const { W, H } = areaSize();
-    const r = useOS.getState().windows.find((w) => w.id === id)?.max ? { left: 0, top: 0, w: W, h: H - DOCK_SPACE } : f;
-    if (!b) return { x: 0, y: 0, s: 0.94 };
-    return { x: b.x + b.w / 2 - (r.left + x.get() + r.w / 2), y: b.y + b.h / 2 - (MENUBAR + r.top + y.get() + r.h / 2), s: Math.min(0.9, Math.max(0.05, b.w / r.w)) };
-  };
-  const fly = (to: { x: number; y: number; s: number; o: number }, how: object, fade: object, done?: () => void) => {
-    flights.current.forEach((f) => f.stop());
-    const el = flyer.current;
-    if (reducedMotion()) {
-      // less motion: no travelling, it fades where it stands (the overview still has to put windows somewhere)
-      const stay = to.o === 0;
-      tx.jump(stay ? tx.get() : to.x);
-      ty.jump(stay ? ty.get() : to.y);
-      ts.jump(stay ? ts.get() : to.s);
-      flights.current = [animate(op, to.o, { ...M.out, onComplete: done })];
-      return;
-    }
-    if (el) el.style.willChange = "transform, opacity";
-    let left = 4;
-    const land = () => {
-      if (--left) return;
-      // back to an ordinary layer: its text is drawn again at full sharpness
-      if (el) el.style.willChange = "";
-      done?.();
-    };
-    flights.current = [
-      animate(tx, to.x, { ...how, onComplete: land }),
-      animate(ty, to.y, { ...how, onComplete: land }),
-      animate(ts, to.s, { ...how, onComplete: land }),
-      animate(op, to.o, { ...fade, onComplete: land }),
-    ];
+    const r = win.max ? zoomedFrame() : (frames.get(id) ?? rect);
+    return towards(b, { ...r, left: r.left + x.get(), top: r.top + y.get() });
   };
   const show = (on: boolean) => {
     if (outer.current) outer.current.style.visibility = on ? "visible" : "hidden";
@@ -205,12 +158,8 @@ export const Window = memo(function Window({ win, area, focused, slot }: { win: 
   useLayoutEffect(() => {
     if (!opened.current) {
       opened.current = true;
-      const from = toBox(openedFrom(id));
-      if (goal !== "dock" && !reducedMotion()) {
-        tx.jump(from.x);
-        ty.jump(from.y);
-        ts.jump(from.s);
-      }
+      const start = toBox(openedFrom(id));
+      if (goal !== "dock") from(start);
     }
     if (goal === "home") {
       show(true);
@@ -218,7 +167,7 @@ export const Window = memo(function Window({ win, area, focused, slot }: { win: 
     }
     if (goal === "slot" && slot) {
       show(true);
-      const r = win.max ? { left: 0, top: 0, w: areaSize().W, h: areaSize().H - DOCK_SPACE } : (frames.get(id) ?? rect);
+      const r = win.max ? zoomedFrame() : (frames.get(id) ?? rect);
       return fly({ x: slot.cx - (r.left + r.w / 2), y: slot.cy - (r.top + r.h / 2), s: slot.s, o: 1 }, M.ui, M.out);
     }
     if (goal === "dock") return fly({ ...toBox(dockBox(id)), o: 0 }, M.ui, { ...M.fade, delay: 0.12 }, () => show(false));
@@ -228,37 +177,7 @@ export const Window = memo(function Window({ win, area, focused, slot }: { win: 
   }, [goal, slot]);
 
   // ----- zoom -----
-  const fx = useMotionValue(0);
-  const fy = useMotionValue(0);
-  const sx = useMotionValue(1);
-  const sy = useMotionValue(1);
-  // content keeps its proportions: scaled evenly to cover the window, the rest of the window's scale undone
-  const cx = useTransform([sx, sy], ([a, b]: number[]) => Math.max(a, b) / a);
-  const cy = useTransform([sx, sy], ([a, b]: number[]) => Math.max(a, b) / b);
-  const box = useRef<HTMLDivElement>(null);
-  const before = useRef<{ r: DOMRect; v: [number, number, number, number] } | null>(null);
-  // the frame is about to change under the window: note how it looks now, and how fast it is moving
-  const mark = () => {
-    const el = box.current;
-    if (!el) return;
-    before.current = { r: el.getBoundingClientRect(), v: [fx.getVelocity(), fy.getVelocity(), sx.getVelocity() * el.offsetWidth, sy.getVelocity() * el.offsetHeight] };
-  };
-  useLayoutEffect(() => {
-    const a = before.current;
-    const o = outer.current;
-    before.current = null;
-    if (!a || !o || reducedMotion()) return;
-    const b = o.getBoundingClientRect();
-    if (!b.width || !b.height) return;
-    fx.jump(a.r.left - b.left);
-    fy.jump(a.r.top - b.top);
-    sx.jump(a.r.width / b.width);
-    sy.jump(a.r.height / b.height);
-    animate(fx, 0, { ...M.ui, velocity: a.v[0] });
-    animate(fy, 0, { ...M.ui, velocity: a.v[1] });
-    animate(sx, 1, { ...M.ui, velocity: a.v[2] / b.width });
-    animate(sy, 1, { ...M.ui, velocity: a.v[3] / b.height });
-  }, [win.max, fx, fy, sx, sy]);
+  const { box, mark, style: zooming, inner } = useZoom(outer, win.max);
   const zoom = () => {
     mark();
     toggleMax(id);
@@ -292,14 +211,7 @@ export const Window = memo(function Window({ win, area, focused, slot }: { win: 
 
   // ----- move and resize (windowFrame.ts): the pointer is captured, every frame is written straight to the element
   // and React only hears about it when the pointer lets go -----
-  const paint = (r: Rect) => {
-    const o = outer.current;
-    if (!o) return;
-    o.style.left = `${r.left}px`;
-    o.style.top = `${r.top}px`;
-    o.style.width = `${r.w}px`;
-    o.style.height = `${r.h}px`;
-  };
+  const paint = (r: Rect) => paintFrame(outer.current, r);
   const startMove = (e: React.PointerEvent) => {
     const { W, H } = areaSize();
     let r0 = frames.get(id) ?? rect;
@@ -342,7 +254,7 @@ export const Window = memo(function Window({ win, area, focused, slot }: { win: 
     focus(id);
     const { W, H } = areaSize();
     // a zoomed window is resized from the size it has
-    const r0 = win.max ? { left: 0, top: 0, w: W, h: H - DOCK_SPACE } : (frames.get(id) ?? rect);
+    const r0 = win.max ? zoomedFrame() : (frames.get(id) ?? rect);
     const b: Bounds = { left: Math.min(0, r0.left), top: 0, right: Math.max(W, r0.left + r0.w), bottom: Math.max(H - 8, r0.top + r0.h) };
     const max = { w: b.right - b.left, h: b.bottom - b.top };
     let r = r0;
@@ -380,15 +292,15 @@ export const Window = memo(function Window({ win, area, focused, slot }: { win: 
       style={{ x, y, zIndex: win.z, pointerEvents: live ? "auto" : "none", ...(win.max ? { left: 0, top: 0, width: "100%", height: `calc(100% - ${DOCK_SPACE}px)` } : { left: rect.left, top: rect.top, width: rect.w, height: rect.h }) }}
       inert={!live}
     >
-      <motion.div ref={flyer} className="h-full w-full" style={{ x: tx, y: ty, scale: ts, opacity: op }}>
+      <motion.div ref={flyer} className="h-full w-full" style={flight}>
         <motion.section
           ref={box}
           aria-label={apps[id].title}
-          style={{ x: fx, y: fy, scaleX: sx, scaleY: sy, originX: 0, originY: 0 }}
+          style={zooming}
           data-win={id}
           className={`win relative h-full w-full overflow-hidden ${focused ? "is-focused" : ""} ${win.max ? "is-max" : ""}`}
         >
-          <motion.div className="relative flex h-full w-full flex-col" style={{ scaleX: cx, scaleY: cy, originX: 0, originY: 0 }}>
+          <motion.div className="relative flex h-full w-full flex-col" style={inner}>
             <div data-lights="" className="group/lights absolute left-[20px] top-[20px] z-[60] flex gap-[8px]" onPointerDown={(e) => (e.stopPropagation(), focus(id))}>
               {LIGHTS.map((l) => (
                 <button type="button" key={l.k} aria-label={l.label} onClick={act[l.k]} className="light" style={{ background: focused ? l.c : undefined }}>

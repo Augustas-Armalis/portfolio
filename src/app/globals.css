@@ -971,16 +971,6 @@ a.list-row:active {
 .dark .icon-glyph.is-dark {
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4));
 }
-/* tinted icons: one accent glyph on dark glass */
-.tinted .icon-sq:not(.icon-logo) {
-  background: linear-gradient(180deg, #26272c 0%, #0f1013 100%) !important;
-}
-.tinted .icon-glyph svg.glyph-line {
-  stroke: var(--accent) !important;
-}
-.tinted .icon-glyph svg.glyph-mark {
-  fill: var(--accent) !important;
-}
 .scrub-light::-webkit-slider-runnable-track {
   background: linear-gradient(90deg, rgb(255 255 255 / 0.9) var(--p, 0%), rgb(255 255 255 / 0.25) var(--p, 0%));
 }
@@ -1383,9 +1373,6 @@ a.list-row:active {
 }
 .dark .icon-sq.icon-art {
   filter: none;
-}
-.tinted .icon-sq.icon-art {
-  background: none !important;
 }
 
 /* ---------- Round 9: layouts that adapt to a small window ----------

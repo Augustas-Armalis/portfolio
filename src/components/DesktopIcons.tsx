@@ -8,14 +8,14 @@ import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
 import { AppWindow, Eye, LayoutGrid, Wallpaper as WallpaperSym } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { desktopItems, type DeskItem } from "@/content";
+import { type DeskItem } from "@/content";
 import { frontApp, isUp, useOS, useWallpaper } from "@/store";
 import { useContextMenu, type MenuAction } from "./Menu";
 import { dockBox } from "./origin";
-import { DeskArt, Resume } from "./shell";
+import { DeskArt, Resume, useDeskItems } from "./shell";
 import { FILE_MIME, M, QuickLook, reducedMotion, type LookItem } from "./ui";
-import { DOCK_SPACE } from "./Window";
 import { pointerGesture } from "./windowFrame";
+import { DOCK_SPACE } from "./windowMotion";
 
 const CELL_W = 108;
 // tall enough for the artwork and a two-line name, with air before the next icon
@@ -36,13 +36,9 @@ function freeCell(want: Cell, taken: Set<string>, max: Cell): Cell {
 export function DesktopIcons({ area }: { area: RefObject<HTMLDivElement | null> }) {
   const trash = useOS((s) => s.trash);
   const deleted = useOS((s) => s.deleted);
-  const files = useOS((s) => s.files);
   const dark = useWallpaper().dark;
-  const items = useMemo<DeskItem[]>(
-    () =>
-      [...desktopItems, ...files.map((f) => ({ id: f.id, name: f.name, kind: "image" as const, open: { look: "image" as const, src: f.src } }))].filter((it) => !trash.includes(it.id) && !deleted.includes(it.id)),
-    [trash, deleted, files],
-  );
+  const all = useDeskItems();
+  const items = useMemo(() => all.filter((it) => !trash.includes(it.id) && !deleted.includes(it.id)), [all, trash, deleted]);
   const layer = useRef<HTMLDivElement>(null);
   const band = useRef<HTMLDivElement>(null);
   const width = () => layer.current?.clientWidth ?? window.innerWidth;
@@ -281,6 +277,7 @@ export function DesktopIcons({ area }: { area: RefObject<HTMLDivElement | null> 
           onDown={(e) => onIconDown(it, e)}
           onClick={(e) => onIconClick(it, e)}
           onOpen={() => run(it)}
+          onReach={() => setSel([it.id])}
           onMenu={(e) => {
             useOS.getState().setDesk();
             if (!sel.includes(it.id)) setSel([it.id]);
@@ -349,9 +346,10 @@ type IconProps = {
   onDown: (e: React.PointerEvent) => void;
   onClick: (e: React.MouseEvent) => void;
   onOpen: () => void;
+  onReach: () => void;
   onMenu: (e: React.MouseEvent) => void;
 };
-const DeskIcon = memo(function DeskIcon({ it, cell, on, dark, lifted, drop, drops, onDown, onClick, onOpen, onMenu }: IconProps) {
+const DeskIcon = memo(function DeskIcon({ it, cell, on, dark, lifted, drop, drops, onDown, onClick, onOpen, onReach, onMenu }: IconProps) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const was = useRef(cell);
@@ -378,7 +376,9 @@ const DeskIcon = memo(function DeskIcon({ it, cell, on, dark, lifted, drop, drop
       onClick={onClick}
       onDoubleClick={onOpen}
       onContextMenu={onMenu}
-      style={{ right: EDGE + cell.c * CELL_W, top: EDGE + cell.r * CELL_H, x, y, opacity: lifted ? 0.4 : 1 }}
+      // reached with Tab, it is selected: the selection is its focus mark
+      onFocus={(e) => e.target.matches(":focus-visible") && !on && onReach()}
+      style={{ right: EDGE + cell.c * CELL_W, top: EDGE + cell.r * CELL_H, x, y, opacity: lifted ? 0.4 : 1, outline: "none" }}
       className="absolute w-[108px] outline-none"
     >
       <Face it={it} on={on} dark={dark} />

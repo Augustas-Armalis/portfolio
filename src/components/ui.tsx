@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { createPortal, flushSync } from "react-dom";
 import { apps, type AppId } from "@/content";
 import { useOS } from "@/store";
-import { EDGES, EDGE_CURSOR, EDGE_ZONE, clampMove, pointerGesture, resizeRect, type Edge } from "./windowFrame";
+import { LookWindow } from "./LookWindow";
 import { isSoundEnabled, play as playSfx, setSoundEnabled } from "@/lib/sfx";
 import { usePaused } from "@/lib/pause";
 
@@ -167,16 +167,18 @@ export function Button({
   variant = "secondary",
   size = "md",
   icon,
+  disabled,
 }: {
   children: ReactNode;
   onClick?: () => void;
   href?: string;
+  disabled?: boolean;
   variant?: "primary" | "secondary" | "ghost";
   size?: "sm" | "md";
   icon?: ReactNode;
 }) {
   return (
-    <Btn variant={variant === "primary" ? "prominent" : variant === "ghost" ? "plain" : "bordered"} size={size} icon={icon} href={href} onClick={onClick ? () => onClick() : undefined}>
+    <Btn variant={variant === "primary" ? "prominent" : variant === "ghost" ? "plain" : "bordered"} size={size} icon={icon} href={href} disabled={disabled} onClick={onClick ? () => onClick() : undefined}>
       {children}
     </Btn>
   );
@@ -433,6 +435,9 @@ export function QuickLook({ items, index, onIndex, onClose }: { items: LookItem[
     const onKey = (e: KeyboardEvent) => {
       const t = (e.target as HTMLElement)?.tagName;
       if (t === "INPUT" || t === "TEXTAREA") return;
+      // on the desktop the keys are its own only while it is in front
+      const st = useOS.getState();
+      if (!compact && (st.palette || st.overlay || st.desk || st.lookZ !== st.topZ)) return;
       if (e.key === "Escape" || e.key === " ") {
         e.preventDefault();
         onClose();
@@ -442,7 +447,7 @@ export function QuickLook({ items, index, onIndex, onClose }: { items: LookItem[
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, items.length, onClose, onIndex]);
+  }, [compact, index, items.length, onClose, onIndex]);
   const many = items.length > 1 && !!onIndex;
   const [zoomed, setZoomed] = useState(false);
   // the phone viewer is black to the top edge: the status bar turns white over it
@@ -582,151 +587,6 @@ function ZoomImage({ src, alt, onZoom }: { src: string; alt: string; onZoom?: (z
 }
 
 const SPRING_UI = M.ui;
-
-function LookWindow({ it, index, count, onIndex, onClose }: { it: LookItem; index: number; count: number; onIndex?: (i: number) => void; onClose: () => void }) {
-  const bounds = useRef<HTMLDivElement>(null);
-  // the area above the dock line, under the menu bar
-  const W = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const H = typeof window !== "undefined" ? window.innerHeight - 24 - 92 : 700;
-  const w = useMotionValue(Math.min(760, W - 120));
-  const h = useMotionValue(Math.min(it.node ? 620 : 520, H - 24));
-  const x = useMotionValue((W - w.get()) / 2);
-  const y = useMotionValue(Math.max(8, (H - h.get()) / 2));
-  // focus order: opening or clicking it brings it to the front, above every window; a window clicked later goes over it
-  const [z, setZ] = useState(() => useOS.getState().topZ + 1);
-  const windows = useOS((s) => s.windows);
-  const focus = () => {
-    const top = useOS.getState().topZ;
-    if (z >= top) return;
-    const t = top + 1;
-    useOS.setState({ topZ: t });
-    setZ(t);
-  };
-  // claim the front on open (in an effect, so a double render can't claim it twice)
-  useEffect(() => {
-    if (z > useOS.getState().topZ) useOS.setState({ topZ: z });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // in front of every open window = focused (its lights are lit, theirs go grey)
-  const focused = !windows.some((w) => !w.min && w.z >= z);
-  const [full, setFull] = useState(false);
-  const saved = useRef<number[] | null>(null);
-  const toggleFull = () => {
-    if (!full) {
-      saved.current = [x.get(), y.get(), w.get(), h.get()];
-      animate(x, 0, SPRING_UI);
-      animate(y, 0, SPRING_UI);
-      animate(w, window.innerWidth, SPRING_UI);
-      animate(h, window.innerHeight - 24 - 92, SPRING_UI);
-    } else if (saved.current) {
-      const [a, b, c, d] = saved.current;
-      animate(x, a, SPRING_UI);
-      animate(y, b, SPRING_UI);
-      animate(w, c, SPRING_UI);
-      animate(h, d, SPRING_UI);
-    }
-    setFull(!full);
-  };
-  // the same frame rules as an app window (windowFrame.ts): under the menu bar, 12px off the sides, above the dock
-  const frameBounds = () => {
-    const el = bounds.current;
-    const W = el?.clientWidth ?? window.innerWidth;
-    const H = el?.clientHeight ?? window.innerHeight - 24 - 92;
-    return { left: 12, top: 8, right: W - 12, bottom: H };
-  };
-  const now = () => ({ left: x.get(), top: y.get(), w: w.get(), h: h.get() });
-  // move by the title bar: the grab point stays under the pointer, one write per frame, never out of bounds
-  const move = (e: React.PointerEvent) => {
-    if (full || e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
-    const b = frameBounds();
-    const r0 = now();
-    const at = (dx: number, dy: number) => {
-      const r = clampMove({ ...r0, left: r0.left + dx, top: r0.top + dy }, b);
-      x.set(r.left);
-      y.set(r.top);
-    };
-    pointerGesture(e, "default", at, at, 3);
-  };
-  // resize from every edge and corner, within the minimum and the space above the dock
-  const resize = (edge: Edge) => (e: React.PointerEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    focus();
-    const b = frameBounds();
-    const r0 = now();
-    const at = (dx: number, dy: number) => {
-      const r = resizeRect(r0, edge, dx, dy, { w: 320, h: 240 }, { w: b.right - b.left, h: b.bottom - b.top }, b);
-      x.set(r.left);
-      y.set(r.top);
-      w.set(r.w);
-      h.set(r.h);
-    };
-    pointerGesture(e, EDGE_CURSOR[edge], at, at);
-  };
-  const light = (c: string, label: string, glyph: string, on?: () => void) => (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={on}
-      disabled={!on}
-      className="flex h-3 w-3 items-center justify-center rounded-full ring-[0.5px] ring-inset ring-black/[0.12]"
-      style={{ background: on && focused ? c : "#DCDCDF" }}
-    >
-      <svg viewBox="0 0 12 12" className="h-[8px] w-[8px] opacity-0 hov:group-hover/ql:opacity-100" aria-hidden="true">
-        <path d={glyph} stroke="rgb(0 0 0 / 0.5)" strokeWidth="1.3" strokeLinecap="round" fill="none" />
-      </svg>
-    </button>
-  );
-  return (
-    <div ref={bounds} className="pointer-events-none absolute inset-x-0 bottom-[92px] top-0" style={{ zIndex: z }}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.94 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96, transition: M.out }}
-        transition={SPRING_UI}
-        onPointerDown={focus}
-        style={{ x, y, width: w, height: h }}
-        className="pointer-events-auto absolute left-0 top-0"
-        data-look-window=""
-      >
-      <div className={`win flex h-full w-full flex-col overflow-hidden ${focused ? "is-focused" : ""}`} data-sq="">
-        {/* one frame: the image runs edge to edge under a glass title bar */}
-        <div className="absolute inset-0 bg-[var(--surface-2)]">
-          {it.node ? (
-            <div className="h-full overflow-auto pt-[38px]">{it.node}</div>
-          ) : (
-            it.src && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={it.src} alt={it.title} {...dragFile(it.title, it.src)} className="h-full w-full object-contain pt-[38px]" />
-            )
-          )}
-        </div>
-        <div
-          onPointerDown={move}
-          onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && toggleFull()}
-          data-glass=""
-          className="glass glass-bar group/ql relative z-10 flex h-[38px] shrink-0 items-center justify-center px-20"
-        >
-          <span className="absolute left-3 flex gap-[8px]">
-            {light("#FF5F57", "Close", "M3 3l6 6M9 3l-6 6", onClose)}
-            {light("#FEBC2E", "Minimise", "M2.5 6h7")}
-            {light("#28C840", full ? "Exit full screen" : "Full screen", "M3.5 8.5l5-5M3.5 4v4.5H8", toggleFull)}
-          </span>
-          <span className="m-headline truncate text-ink">{it.title}</span>
-          {onIndex && (
-            <span className="absolute right-2 flex items-center gap-0.5">
-              <span className="m-sub mr-1 tabular-nums text-ink-3">{`${index + 1} of ${count}`}</span>
-              <Btn variant="plain" size="sm" iconOnly label="Previous" onClick={() => onIndex((index - 1 + count) % count)} icon={<Sym icon={ChevronLeft} size={16} weight="semibold" />} />
-              <Btn variant="plain" size="sm" iconOnly label="Next" onClick={() => onIndex((index + 1) % count)} icon={<Sym icon={ChevronRight} size={16} weight="semibold" />} />
-            </span>
-          )}
-        </div>
-      </div>
-        {!full && EDGES.map((ed) => <div key={ed} data-edge={ed} onPointerDown={resize(ed)} className={`absolute z-20 touch-none ${EDGE_ZONE[ed]}`} style={{ cursor: EDGE_CURSOR[ed] }} />)}
-      </motion.div>
-    </div>
-  );
-}
 
 export type SideItem = { id: string; label: string; icon?: ReactNode; meta?: ReactNode; sub?: ReactNode };
 
@@ -1161,8 +1021,8 @@ function installGlass() {
 // Light, Dark or Auto: puts .dark on <html> so every token switches. Auto follows the system setting.
 function useAppearance() {
   const appearance = useOS((s) => s.appearance);
-  const tinted = useOS((s) => s.tintedIcons);
-  useEffect(() => {
+  // (layout effects: what was chosen last time is on before the first frame is drawn, not a frame after it)
+  useLayoutEffect(() => {
     try {
       const saved = localStorage.getItem("aos.appearance");
       if (saved === "light" || saved === "dark" || saved === "auto") useOS.setState({ appearance: saved });
@@ -1170,19 +1030,16 @@ function useAppearance() {
     } catch {}
   }, []);
   const reduce = useOS((s) => s.reduceEffects);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle("reduce-fx", reduce);
   }, [reduce]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => document.documentElement.classList.toggle("dark", appearance === "dark" || (appearance === "auto" && mq.matches));
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, [appearance]);
-  useEffect(() => {
-    document.documentElement.classList.toggle("tinted", tinted);
-  }, [tinted]);
 }
 
 // Turns the glass (and the appearance) on for as long as any OS surface is mounted.
