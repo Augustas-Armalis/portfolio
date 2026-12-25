@@ -11,7 +11,7 @@ import { GLSL_NOISE } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
 import { GLSL_AIR, Kit, WORLD_U, angel, haloGeometry, makeCanvasMaterial, makeHaloMaterial, makePoints, makePuffMaterial, makeTempera, makeTerrainMaterial, pointsGeometry, puffGeometry, rng, terrainGeometry, type GroundPalette, type Halo, type Puff, type V3 } from "./kit";
 import { PortalWindow } from "./portal";
-import { WORLDS, WORLD_ORDER, gateOf, groundAt, heightGLSL, originOf, pathOf, voyage, type WorldDef, type WorldId } from "./voyage";
+import { eyeOf, WORLDS, WORLD_ORDER, gateOf, groundAt, heightGLSL, originOf, pathOf, voyage, type WorldDef, type WorldId } from "./voyage";
 
 // What every world shares: its ground and grass, the path of light with its
 // waymarks and angels, the gate onward, and the painting it was made from,
@@ -93,7 +93,8 @@ export function FarGround({ id, def, pal }: { id: WorldId; def: WorldDef; pal: G
   const m = useRef<THREE.Mesh>(null);
   useFrame(({ camera }) => {
     const o = originOf(id);
-    m.current?.position.set(camera.position.x - o.x, level, camera.position.z - o.z);
+    const at = eyeOf(id, camera);
+    m.current?.position.set(at.x - o.x, level, at.z - o.z);
   });
   return <mesh ref={m} geometry={b.geo} material={b.mat} renderOrder={-6} frustumCulled={false} />;
 }
@@ -810,8 +811,9 @@ function CanvasStand({ p, x, z, cy, yaw, world }: { p: PaintingInfo; x: number; 
     if (!g) return;
     // it turns to face whoever comes, slowly, and never quite stops moving
     const o = originOf(world);
-    const dx = camera.position.x - (o.x + x);
-    const dz = camera.position.z - (o.z + z);
+    const eye = eyeOf(world, camera);
+    const dx = eye.x - (o.x + x);
+    const dz = eye.z - (o.z + z);
     const dist = Math.hypot(dx, dz);
     const want = dist > 4 ? Math.atan2(dx, dz) : st.yaw;
     st.yaw += wrapPi(want - st.yaw) * (1 - Math.exp(-dt * 1.3));

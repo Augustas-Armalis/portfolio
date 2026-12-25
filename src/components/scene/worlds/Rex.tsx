@@ -9,7 +9,7 @@ import { GLSL_SKY, SKY_U } from "../sky";
 import { Halos, Mist, WorldBase, useDisposable, type WorldProps } from "./common";
 import { GLSL_AIR, Kit, WORLD_U, haloGeometry, makeHaloMaterial, makePoints, makeTempera, makeTerrainMaterial, makeWater, pointsGeometry, rng, type GroundPalette, type Halo, type Puff, type V3 } from "./kit";
 import { Birds, GreatSun, type Flock } from "./life";
-import { ORIGIN, WORLDS, gateOf, heightAt, pathOf } from "./voyage";
+import { eyeOf, ORIGIN, WORLDS, gateOf, heightAt, pathOf } from "./voyage";
 import { Kindling, cypressMesh, makeCrownMaterial, useDeepLens, type Crown, type Lamp } from "./fairy/shared";
 import { G, GATE_HALF, GATE_RISE, KS, Q, REX_AT, REX_ENTRY, REX_ISLES, REX_KING, REX_ROUND, SS, W } from "./rex/shape";
 import { useRexLook } from "./rex/look";
@@ -1187,7 +1187,8 @@ export default function RexWorld({ props }: { props: WorldProps }) {
   // the comets creep along their arcs
   useFrame(({ camera }) => {
     if (comets.current) comets.current.rotation.z = Math.sin(SKY_U.uTime.value * 0.02) * 0.1;
-    if (sky.current) sky.current.position.set(camera.position.x - ORIGIN.x, 0, camera.position.z - ORIGIN.z);
+    const at = eyeOf("rex", camera);
+    if (sky.current) sky.current.position.set(at.x - ORIGIN.x, 0, at.z - ORIGIN.z);
   });
   return (
     <>

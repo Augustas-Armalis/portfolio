@@ -938,13 +938,15 @@ export function Plane({
         const nx = WORLD_ORDER[WORLD_ORDER.indexOf(id) + 1];
         const waiting = !!nx && !voyage.homing && portalCapable(id) && !portalReady(nx) && st.holdT < 25;
         st.holdK = waiting && along < 4 && side < 160 ? smooth01((320 + along) / 260) : damp(st.holdK, 0, 4, dt);
-        if (waiting && inside && along > -3 && along < 40 && st.holdK > 0.5) {
+        // (held a little before the place where it counts as through, |along| < 3.5: held at three metres, a gliding plane
+        // was through at three and a half, and under cloud, before it was ever held)
+        if (waiting && inside && along > -5 && along < 40 && st.holdK > 0.5) {
           const fx = -Math.sin(gate.yaw);
           const fz = -Math.cos(gate.yaw);
-          st.pos.x -= fx * (along + 3);
-          st.pos.z -= fz * (along + 3);
+          st.pos.x -= fx * (along + 5);
+          st.pos.z -= fz * (along + 5);
           st.holdT += dt;
-          st.gateAlong = -3;
+          st.gateAlong = -5;
         } else {
         st.gateAlong = along;
         if (through) {
