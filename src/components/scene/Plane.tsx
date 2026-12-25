@@ -588,7 +588,9 @@ export function Plane({
           const need = Math.sqrt(2 * R * Math.max(0, side - 9)) * 0.85;
           if (along > 6 || (side > 14 && -along < need) || st.pos.y - gt.pos.y > 24 + Math.max(0, -along) * 0.45) st.gateBack = true;
           else if (st.gateBack && along < -D * 0.7) st.gateBack = false;
-          const to = st.gateBack ? -D : Math.min(along + Math.max(45, R * 1.5), 60);
+          // (the mark comes nearer as the gate does: held a turning circle and a half ahead to the very end, the plane was
+          // still eight metres off the middle of the funeral's gate, and six off the sea's, when it went through)
+          const to = st.gateBack ? -D : Math.min(along + Math.max(45, Math.min(R * 1.5, -along * 0.6)), 60);
           tx = gt.pos.x + hgx * to;
           tz = gt.pos.z + hgz * to;
           ty = gt.pos.y - 2;
