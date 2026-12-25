@@ -230,10 +230,10 @@ function typeCover() {
 
 // Poly Haven CC0 textures (see CREDITS.md). Paths live here so they are easy to swap.
 export const TEX = {
-  wood: { map: "/scene/tex/white_oak_veneer_diff.jpg", normal: "/scene/tex/white_oak_veneer_nor.jpg", rough: "/scene/tex/white_oak_veneer_rough.jpg" },
-  leather: { map: "/scene/tex/fabric_leather_02_diff.jpg", normal: "/scene/tex/fabric_leather_02_nor.jpg", rough: "/scene/tex/fabric_leather_02_rough.jpg" },
-  knit: { map: "/scene/tex/knitted_fleece_diff.jpg", normal: "/scene/tex/knitted_fleece_nor.jpg" },
-  cover: { map: "/assets/polyhaven/leather_white_diff_1k.jpg", normal: "/assets/polyhaven/leather_white_nor_gl_1k.jpg", rough: "/assets/polyhaven/leather_white_rough_1k.jpg" },
+  wood: { map: "/scene/tex/white_oak_veneer_diff.webp", normal: "/scene/tex/white_oak_veneer_nor.webp", rough: "/scene/tex/white_oak_veneer_rough.webp" },
+  leather: { map: "/scene/tex/fabric_leather_02_diff.webp", normal: "/scene/tex/fabric_leather_02_nor.webp", rough: "/scene/tex/fabric_leather_02_rough.webp" },
+  knit: { map: "/scene/tex/knitted_fleece_diff.webp", normal: "/scene/tex/knitted_fleece_nor.webp" },
+  cover: { map: "/assets/polyhaven/leather_white_diff_1k.webp", normal: "/assets/polyhaven/leather_white_nor_gl_1k.webp", rough: "/assets/polyhaven/leather_white_rough_1k.webp" },
 };
 
 const loader = typeof window !== "undefined" ? new THREE.TextureLoader() : null;
@@ -295,7 +295,7 @@ function build() {
   const cover = new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5 });
   coverDone = new Promise<void>((res) => {
     new THREE.TextureLoader().load(
-      "/scene/novel-cover.jpg",
+      "/scene/novel-cover.webp",
       (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 8;

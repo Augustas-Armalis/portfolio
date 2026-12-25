@@ -62,7 +62,7 @@ export const REFLECT_U = {
 };
 
 export function makeLandMaterial() {
-  const soil = new THREE.TextureLoader().load("/scene/tex/sparse_grass_diff.jpg");
+  const soil = new THREE.TextureLoader().load("/scene/tex/sparse_grass_diff.webp");
   soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
   soil.colorSpace = THREE.SRGBColorSpace;
   soil.anisotropy = 8;

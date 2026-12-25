@@ -5,6 +5,7 @@ import { Environment, Html } from "@react-three/drei";
 import { AnimatePresence, motion } from "motion/react";
 import { BookOpen, Camera as CameraIcon, Headphones as Headphones2, PenLine, Piano, Power, Send, type LucideIcon } from "lucide-react";
 import * as THREE from "three";
+import { compileReady } from "./scene/compile";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { owner, type UserId } from "@/content";
 import { play } from "@/lib/sfx";
@@ -756,7 +757,7 @@ function Scene({
       // all of them are ready: a draw would make each finish there and then.
       try {
         cam.layers.set(0);
-        const done = gl.compileAsync(scene, cam);
+        const done = compileReady(gl, scene, cam);
         cam.layers.disableAll();
         await Promise.race([done, wait(7000)]);
       } catch {
