@@ -14,11 +14,14 @@ type PlayerState = { id: string | null; playing: boolean; t: number; dur: number
 let media: HTMLAudioElement | null = null;
 
 let pstate: PlayerState = { id: null, playing: false, t: 0, dur: 0, vol: 1 };
+// the same without the time, which changes four times a second
+let song: Pick<PlayerState, "id" | "playing" | "vol"> = { id: null, playing: false, vol: 1 };
 
 const psubs = new Set<() => void>();
 
 const pset = (p: Partial<PlayerState>) => {
   pstate = { ...pstate, ...p };
+  if (song.id !== pstate.id || song.playing !== pstate.playing || song.vol !== pstate.vol) song = { id: pstate.id, playing: pstate.playing, vol: pstate.vol };
   psubs.forEach((f) => f());
 };
 
@@ -103,13 +106,11 @@ export const player = {
   },
 };
 
-export function usePlayer() {
-  return useSyncExternalStore(
-    (f) => {
-      psubs.add(f);
-      return () => psubs.delete(f);
-    },
-    () => pstate,
-    () => pstate,
-  );
-}
+const listen = (f: () => void) => {
+  psubs.add(f);
+  return () => void psubs.delete(f);
+};
+/** Everything, the time too: only for what shows the time. */
+export const usePlayer = () => useSyncExternalStore(listen, () => pstate, () => pstate);
+/** What is on and whether it plays: draws again when that changes, not with every tick of the clock. */
+export const useSong = () => useSyncExternalStore(listen, () => song, () => song);

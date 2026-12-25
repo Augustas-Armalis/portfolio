@@ -13,7 +13,7 @@
 // go a little louder above it.
 
 import { SOUND_DEFAULTS, setSoundSettings, useSoundSettings } from "@/lib/soundSettings";
-import { player, usePlayer } from "./player";
+import { player, useSong } from "./player";
 
 export type Sound = {
   /** everything the site plays, and whether it is muted */
@@ -37,7 +37,7 @@ export type Sound = {
 
 export function useSound(): Sound {
   const s = useSoundSettings();
-  const p = usePlayer();
+  const p = useSong();
   return {
     output: s.master,
     muted: s.muted,

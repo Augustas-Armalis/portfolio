@@ -11,7 +11,7 @@ import { Bars } from "../shell";
 import { asked } from "@/links";
 import { useOS } from "@/store";
 import { Btn, glass, List, ListRow, M, useChrome, usePhoneBack } from "../ui";
-import { trackOf, player, usePlayer } from "./player";
+import { trackOf, player, usePlayer, useSong } from "./player";
 import { LiveWallpaper } from "../Apps";
 
 // A song without a file of ours plays from YouTube inside Records. Picking one stops the player, so only
@@ -58,7 +58,7 @@ function Scrubber({ dark = true }: { dark?: boolean }) {
 }
 
 function Transport({ size = 1 }: { size?: number }) {
-  const p = usePlayer();
+  const p = useSong();
   // only the songs with a file of ours: one that lives on YouTube is opened from Up Next
   const list = playableTracks;
   const i = Math.max(0, list.findIndex((t) => t.id === p.id));
@@ -80,7 +80,7 @@ function Transport({ size = 1 }: { size?: number }) {
 
 // the artwork's own colours, blurred, behind everything; the shader joins in while music plays
 function MusicBackdrop() {
-  const p = usePlayer();
+  const p = useSong();
   const { video } = useVideo();
   const lead = video ?? trackOf(p.id) ?? playableTracks[0];
   return (
@@ -136,7 +136,7 @@ function VideoPlaying({ t, compact }: { t: Track; compact: boolean }) {
 }
 
 function NowPlaying({ compact }: { compact: boolean }) {
-  const p = usePlayer();
+  const p = useSong();
   const { video } = useVideo();
   const lead = trackOf(p.id) ?? playableTracks[0];
   if (video)
@@ -184,7 +184,7 @@ function NowPlaying({ compact }: { compact: boolean }) {
 }
 
 function VolumeSlider() {
-  const v = usePlayer().vol;
+  const v = useSong().vol;
   return (
     <div className="mt-5 flex items-center gap-2.5 text-white/70">
       <Sym icon="speaker1" size={16} />
@@ -232,10 +232,10 @@ const NewPill = ({ dark }: { dark?: boolean }) => (
 );
 
 function GlassQueue() {
-  const p = usePlayer();
+  const p = useSong();
   const { video, pick } = useVideo();
   return (
-    <div data-drag className="on-dark relative flex h-full flex-col overflow-auto border-l border-white/10 bg-white/[0.07] px-6 pb-6 pt-[60px] text-white">
+    <div data-drag className="on-dark relative flex h-full flex-col overflow-auto border-l border-white/10 bg-white/[0.07] px-6 pb-6 pt-[52px] text-white">
       <div className="eyebrow mb-3 text-white/50">Up Next</div>
       <div className="space-y-1">
         {tracks.map((t) => {
@@ -245,31 +245,31 @@ function GlassQueue() {
               type="button"
               key={t.id}
               onClick={() => pick(t)}
-              className={`press group flex w-full items-center gap-3.5 rounded-[18px] p-2.5 text-left transition-colors duration-150 ${on ? "bg-white/[0.14]" : "hov:hover:bg-white/[0.08]"}`}
+              className={`press group flex w-full items-center gap-3 rounded-[16px] p-2 text-left transition-colors duration-150 ${on ? "bg-white/[0.14]" : "hov:hover:bg-white/[0.08]"}`}
               data-sq=""
             >
               <span className="relative shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={t.cover} alt="" className="h-14 w-14 rounded-[12px] object-cover shadow-[0_6px_16px_-6px_rgb(0_0_0/0.6)]" />
+                <img src={t.cover} alt="" className="h-12 w-12 rounded-[10px] object-cover shadow-[0_6px_16px_-6px_rgb(0_0_0/0.6)]" />
                 {on && p.playing && (
-                  <span className="absolute inset-0 flex items-center justify-center rounded-[12px] bg-black/45">
+                  <span className="absolute inset-0 flex items-center justify-center rounded-[10px] bg-black/45">
                     <Bars light />
                   </span>
                 )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className={`line-clamp-2 text-[17px] leading-[22px] tracking-[-0.02em] [text-wrap:balance] ${on ? "font-semibold" : "font-medium text-white/90"}`}>
+                <span className={`line-clamp-2 text-[16px] leading-[20px] tracking-[-0.02em] [text-wrap:balance] ${on ? "font-semibold" : "font-medium text-white/90"}`}>
                   {t.title}
                   {t.isNew && <NewPill dark />}
                 </span>
-                <span className="line-clamp-2 text-[13px] leading-[18px] text-white/55">{t.note}</span>
+                <span className="line-clamp-2 text-[12px] leading-[16px] text-white/55">{t.note}</span>
               </span>
               <span className="text-[13px] tabular-nums text-white/50">{t.durationLabel}</span>
             </button>
           );
         })}
       </div>
-      <div className="mt-auto pt-8">
+      <div className="mt-auto pt-6">
         <MusicNote dark />
       </div>
     </div>
@@ -277,7 +277,7 @@ function GlassQueue() {
 }
 
 function Queue({ compact }: { compact: boolean }) {
-  const p = usePlayer();
+  const p = useSong();
   const { video, pick } = useVideo();
   return (
     <div className={compact ? "" : "h-full overflow-auto bg-[var(--bg)] px-3 pb-4 pt-[52px]"} data-drag={compact ? undefined : ""}>
@@ -322,7 +322,7 @@ function Queue({ compact }: { compact: boolean }) {
 
 export function Records() {
   const { compact } = useChrome();
-  const p = usePlayer();
+  const p = useSong();
   const cur = trackOf(p.id);
   // opened by an address that names a song: that song is on, not playing yet
   const [named] = useState(() => tracks.find((t) => t.id === asked.open) ?? null);

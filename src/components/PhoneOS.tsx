@@ -10,7 +10,7 @@ import { lastShots, ShotView, takeShot, type Shot } from "./phoneShots";
 import { Wallpaper } from "./Wallpaper";
 import { urlFor } from "@/links";
 import { isUp, useOS, usePicture } from "@/store";
-import { AppIcon, AppView, LiveWallpaper, player, usePlayer, warmOnApproach } from "./Apps";
+import { AppIcon, AppView, LiveWallpaper, player, usePlayer, useSong, warmOnApproach } from "./Apps";
 import { Bars, PowerOverlay } from "./shell";
 import { IconFace } from "./icons";
 import { AppWindow as OpenSym, BookOpen, Check, ChevronLeft, Folder as FolderSym, Images, Link, Music, Pause, Play, Power, Send, Wifi, X } from "lucide-react";
@@ -1570,9 +1570,8 @@ export default function PhoneOS() {
     mq.addEventListener("change", set);
     return () => mq.removeEventListener("change", set);
   }, []);
-  const playing = usePlayer().playing;
-  const activity = useOS((s) => s.activity);
-  const pill = real && (playing || !!activity);
+  // (a "Copied" is over in a moment and passes over the page: moving the page down and back for it would be a jump)
+  const pill = useSong().playing && real;
   // Where every screen starts and ends is --phone-top and --phone-bottom (globals.css, .phone-root): they follow
   // data-real and data-pill here, and nothing on the phone measures the status bar or the home indicator itself.
   // the Fly shortcut: the tap wakes the music, the phone goes dark, and the desk sends the plane off

@@ -172,4 +172,4 @@ export function AppView({ id }: { id: AppId }) {
 }
 
 export { AppIcon };
-export { player, usePlayer } from "./apps/player";
+export { player, usePlayer, useSong } from "./apps/player";
