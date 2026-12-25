@@ -9,7 +9,7 @@ import { Halos, Mist, WorldBase, useDisposable, type WorldProps } from "./common
 import { Kit, makePoints, makeTempera, noise2, paint, pointsGeometry, rng, type GroundPalette, type Halo, type Puff, type V3 } from "./kit";
 import { Birds, PaintedClouds, type Flock, type PaintedCloud } from "./life";
 import { PICTURE } from "./portal";
-import { ORIGIN, WORLDS, voyage } from "./voyage";
+import { eyeOf, ORIGIN, WORLDS, voyage } from "./voyage";
 import { Walkers, useDeepLens } from "./fairy/shared";
 import { FUNERAL_U } from "./funeral/air";
 import { ROAD_W, funeralLand } from "./funeral/land";
@@ -423,11 +423,12 @@ export default function FuneralWorld({ props }: { props: WorldProps }) {
       FUNERAL_U.uBorn.value = (L.iOut - 16) * L.STEP;
       FUNERAL_U.uEnd.value = L.iEnd * L.STEP;
     }
+    const at = eyeOf("funeral", camera);
+    shell.current?.position.copy(at).sub(ORIGIN);
+    aurora.current?.position.copy(at).sub(ORIGIN);
     // made ready ahead of time, it waits
     if (voyage.cur !== "funeral") return;
     b.souls.update(camera);
-    shell.current?.position.copy(camera.position).sub(ORIGIN);
-    aurora.current?.position.copy(camera.position).sub(ORIGIN);
     if (process.env.NODE_ENV !== "production") (window as unknown as { __funeral?: unknown }).__funeral = b.souls.stats;
   });
   return (

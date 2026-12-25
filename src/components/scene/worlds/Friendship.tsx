@@ -10,7 +10,7 @@ import { makeTempera, type Halo, type Puff } from "./kit";
 import { SunShafts } from "./fairy/shared";
 import { useMoment } from "./moments";
 import { portalRig } from "./portal";
-import { ORIGIN, WORLDS, voyage } from "./voyage";
+import { eyeOf, ORIGIN, WORLDS, voyage } from "./voyage";
 import { FRIEND_U, caveGeometry, makeCaveMaterial } from "./friendship/cave";
 import { forestSteps, pathX, withOrb, type Forest } from "./friendship/forest";
 import { makeMotesMaterial, makeOrbMaterial, makeStreaksMaterial, motesGeometry, streaksGeometry } from "./friendship/light";
@@ -351,7 +351,7 @@ export default function FriendshipWorld({ props }: { props: WorldProps }) {
     if (veilL.current) veilL.current.position.set(-520 * part, 60 * part, 0);
     if (veilR.current) veilR.current.position.set(560 * part, 60 * part, 0);
     // the orb opens as the plane comes to it
-    const d = camera.position.distanceTo(FRIEND_U.uOrb.value);
+    const d = eyeOf("friendship", camera).distanceTo(FRIEND_U.uOrb.value);
     // (the Sun is seen in its heart from the first sight of it; it opens wide as the plane comes)
     b.orbMat.uniforms.uOpen.value = Math.max(0.85, 1 - THREE.MathUtils.smoothstep(d, 80, 1000));
     // (and over the last stretch it is drawn after everything of this world, as the gates' windows are: no mote, mist or

@@ -12,7 +12,7 @@ import { makeUnderstory } from "./kings/trees";
 import { BY, DOME_AT, DOME_U, GLSL_END, GLSL_KINGS, GLSL_KINGS_CORE, KINGS_UNIFORMS, R } from "./kings/light";
 import { buildProcession } from "./kings/procession";
 import { aisleX, makeWoodMaterial, woodGeometry, type Walk } from "./kings/wood";
-import { KINGS, KINGS_WATER, ORIGIN, WORLDS, groundAt, heightGLSL, voyage } from "./voyage";
+import { eyeOf, KINGS, KINGS_WATER, ORIGIN, WORLDS, groundAt, heightGLSL, voyage } from "./voyage";
 
 // Fairy Tale of the Kings (Karalių pasaka, 1909). A night wood of enormous
 // trunks whose boughs close overhead; small towns and towers live in the
@@ -911,12 +911,13 @@ export default function KingsWorld({ props }: { props: WorldProps }) {
   );
   useFrame(({ camera }, delta) => {
     // the night stands round the eye wherever it goes (this group sits at the world's own centre)
-    night.current?.position.copy(camera.position).sub(ORIGIN);
+    const at = eyeOf("kings", camera);
+    night.current?.position.copy(at).sub(ORIGIN);
     const time = SKY_U.uTime.value;
     // what is far off in the mist is drawn plainly: a piece of the wood without its small things, the kings in coarse clay
-    const cx = camera.position.x - ORIGIN.x;
-    const cy = camera.position.y - ORIGIN.y;
-    const cz = camera.position.z - ORIGIN.z;
+    const cx = at.x - ORIGIN.x;
+    const cy = at.y - ORIGIN.y;
+    const cz = at.z - ORIGIN.z;
     b.woodChunks.forEach((c, i) => {
       const m = chunkRefs.current[i];
       const bs = c.geo.boundingSphere;

@@ -9,7 +9,7 @@ import { GLSL_AIR, WORLD_U, setWorldAir } from "./kit";
 import { GLSL_HOME_AIR, HOME_U } from "../home/land";
 import { REX_OPENING } from "./rex/shape";
 import { FINALE_OPENING } from "./seafinale/shape";
-import { GATE_REACH, WORLDS, WORLD_ORDER, entryOf, gateOf, groundAt, originOf, voyage, voyageSky, type WorldDef, type WorldId } from "./voyage";
+import { PICTURE_EYE, GATE_REACH, WORLDS, WORLD_ORDER, entryOf, gateOf, groundAt, originOf, voyage, voyageSky, type WorldDef, type WorldId } from "./voyage";
 
 // Gates are windows. As the plane nears a gate the opening shows the next world itself, live: that world (already
 // made and warm, hidden at the same place) is drawn into a small target from an eye that stands to its entry
@@ -107,7 +107,9 @@ function skyOf(id: WorldId): SkyState {
   return s;
 }
 
-export const portalReady = (to: WorldId) => state.next === to && state.k > 0.6 && state.fresh > 0 && portalRig.warmId === to && !!portalRig.warm;
+// (and wholly there: where the next world stood ready only as the plane came to the gate, it went through a window six
+// tenths faded in, and the rest of the picture jumped in at the swap)
+export const portalReady = (to: WorldId) => state.next === to && state.k > 0.998 && state.fresh > 0 && portalRig.warmId === to && !!portalRig.warm;
 
 export function portalSwap(to: WorldId) {
   if (portalRig.stand) portalRig.stand.visible = false;
@@ -291,6 +293,8 @@ export function PortalView({ mobile }: { mobile: boolean }) {
       state.k = 0;
     }
     state.k += (want - state.k) * (1 - Math.exp(-dt * 4));
+    // (the last of the way in is not left to creep: a fortieth of a cave's bright mouth over a dark wood is still a haze)
+    if (want > 0.99 && state.k > 0.97) state.k = Math.min(1, state.k + dt * 0.3);
     // the live picture: only within 130 m (beyond, the still); every second frame, every frame over the last seventy metres
     // (the last stretch: the window is drawn after everything of this world, so no mist, spray or glow of this side
     // lies over it in the frames before the swap and is gone the frame after)
@@ -333,6 +337,8 @@ export function PortalView({ mobile }: { mobile: boolean }) {
     pc.matrixAutoUpdate = false;
     pc.matrix.copy(pc.matrixWorld);
     pc.matrixWorldInverse.copy(pc.matrixWorld).invert();
+    PICTURE_EYE.id = next!;
+    PICTURE_EYE.at.copy(pc.position);
     const skyWas = drawNext(cur, next!, pc, rig.rt);
     state.fresh = 1;
     // (the live picture comes in over the still only once it is there)

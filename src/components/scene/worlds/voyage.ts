@@ -894,6 +894,21 @@ export function entryOf(id: WorldId) {
   return { pos: new THREE.Vector3(e.x, groundAt(def, e.x, e.z) + e.above, e.z), yaw: e.yaw };
 }
 
+// Where a world is looked at from: by the camera when it is the world the plane is in; by the eye of the gate's picture
+// while it stands ready behind a gate. Whatever is hidden, coarsened or carried along by its distance from the eye asks
+// here: measured from the camera, which is still in the other world, the wood near the Kings' door was drawn without its
+// mushrooms and its night, and both jumped in the moment the plane was through.
+export const PICTURE_EYE = { id: null as WorldId | null, at: new THREE.Vector3() };
+const EYE = new THREE.Vector3();
+const ENTRY_EYES = new Map<WorldId, THREE.Vector3>();
+export function eyeOf(id: WorldId, camera: THREE.Camera): THREE.Vector3 {
+  if (voyage.cur === id) return EYE.copy(camera.position);
+  if (PICTURE_EYE.id === id) return EYE.copy(PICTURE_EYE.at);
+  let at = ENTRY_EYES.get(id);
+  if (!at) ENTRY_EYES.set(id, (at = entryOf(id).pos.add(originOf(id))));
+  return EYE.copy(at);
+}
+
 // ---------- the journey's state ----------
 type Phase = "open" | "closing" | "hold" | "opening";
 export const voyage = {

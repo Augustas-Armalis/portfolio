@@ -782,7 +782,7 @@ export function makeRayMotesMaterial() {
         mv.xy += position.xy * size;
         vUv = position.xy;
         float life = smoothstep(0.0, 0.06, t) * pow(1.0 - t, 1.4);
-        vA = dim * dim * life * (0.7 + 0.3 * sin(uTime * (1.1 + aMo.w) + aMo.w * 40.0)) * (0.55 + 0.45 * uOrbK);
+        vA = dim * dim * life * (0.7 + 0.3 * sin(uTime * (1.1 + aMo.w) + aMo.w * 40.0)) * (0.55 + 0.45 * uOrbK) * (1.0 - smoothstep(0.016, 0.045, size / max(dist, 0.01)));
         vCol = aMo.w < 0.6 ? vec3(1.0, 0.8, 0.38) : vec3(0.7, 0.98, 0.45);
         vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
         gl_Position = projectionMatrix * mv;
