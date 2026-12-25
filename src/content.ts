@@ -468,6 +468,20 @@ export type Track = {
 
 const allTracks: Track[] = [
   {
+    // on YouTube only so far, so it plays from there; give it a "file" once he hands one over
+    id: "returning-home",
+    title: "Returning Home",
+    artist: "Augustas Armalis",
+    cover: "/content/music/returning-home.webp",
+    duration: 107,
+    durationLabel: "1:47",
+    year: 2026,
+    confirmed: true,
+    note: "The newest one, December 2026",
+    youtube: "e1-Jknih2C4",
+    isNew: true,
+  },
+  {
     id: "kiss-you",
     title: "Kiss You",
     artist: "Augustas Armalis",
@@ -477,8 +491,8 @@ const allTracks: Track[] = [
     durationLabel: "1:19",
     year: 2026,
     confirmed: true,
-    note: "New song, made with a singer. November 2026",
-    isNew: true,
+    note: "A song made with a singer, November 2026",
+    youtube: "fUTEPMo2qsk",
   },
   {
     id: "afterlight",
@@ -641,7 +655,8 @@ export const timeline: Milestone[] = [
   { when: "Aug 2026", title: "The novel, and a first release", body: "Žiemos naktys šviesesnės is finished. Nocturne for Absent Things comes out on Spotify.", app: "novel", key: true },
   { when: "Aug 2026", title: "Webstern goes live", body: "The studio's new site goes live, with a team of three.", app: "larpo", key: true },
   { when: "Oct 2026", title: "Rug and Afterlight", body: "A rug for your desktop, and a second release.", app: "rug" },
-  { when: "Nov 2026", title: "Kiss You", body: "A first song, made with a singer.", app: "records", key: true },
+  { when: "Nov 2026", title: "Kiss You", body: "A first song, made with a singer.", app: "records" },
+  { when: "Dec 2026", title: "Returning Home", body: "The newest song, out on YouTube.", app: "records", key: true },
 ];
 
 // Notes: short, his own voice.

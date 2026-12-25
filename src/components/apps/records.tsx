@@ -13,7 +13,7 @@ import { Btn, glass, List, ListRow, M, useChrome, usePhoneBack } from "../ui";
 import { trackOf, player, usePlayer } from "./player";
 import { LiveWallpaper } from "../Apps";
 
-// A song without a file of ours would play from YouTube inside Records (every song has its file now). Picking one stops the player, so only
+// A song without a file of ours plays from YouTube inside Records. Picking one stops the player, so only
 // one thing ever plays.
 const VideoCtx = createContext<{ video: Track | null; pick: (t: Track) => void; back: () => void }>({ video: null, pick: () => {}, back: () => {} });
 const useVideo = () => useContext(VideoCtx);
@@ -58,8 +58,10 @@ function Scrubber({ dark = true }: { dark?: boolean }) {
 
 function Transport({ size = 1 }: { size?: number }) {
   const p = usePlayer();
-  const i = Math.max(0, tracks.findIndex((t) => t.id === p.id));
-  const go = (d: number) => player.play(tracks[(i + d + tracks.length) % tracks.length].id);
+  // only the songs with a file of ours: one that lives on YouTube is opened from Up Next
+  const list = playableTracks;
+  const i = Math.max(0, list.findIndex((t) => t.id === p.id));
+  const go = (d: number) => player.play(list[(i + d + list.length) % list.length].id);
   return (
     <div className="flex items-center justify-center gap-7 text-white">
       <button type="button" aria-label="Previous" onClick={() => go(-1)} className="press opacity-90 hov:hover:opacity-100">
