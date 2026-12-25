@@ -76,6 +76,14 @@ button {
 .press-row:active {
   background: rgb(0 0 0 / 0.05);
 }
+.dark .press-row:active {
+  background: rgb(255 255 255 / 0.08);
+}
+/* everything else pressable in a window or on the phone answers the finger too: a tile, a link, a row, a tab.
+   (:where weighs nothing, so whatever has a press look of its own keeps it) */
+:where(.win, .phone-root) :where(button, a[href]):where(:not(.press, .press-row, .btn, .light, .list-row, .glass-press, .cursor-default, [data-note], [data-home-icon], [role="switch"], [draggable="true"])):where(:active:not(:disabled)) {
+  opacity: 0.7;
+}
 
 /* ---------- glass: one material, the larpo.studio technique ----------
    Every glass surface has the class "glass" plus a tone below. A tone sets --g-fill (the tint, enough to keep
@@ -598,6 +606,12 @@ svg.lucide.bold {
 .fold > div {
   min-height: 0;
   overflow: hidden;
+  transition: visibility 0s;
+}
+/* folded away: out of the keyboard's way too, once it has closed */
+.fold.is-closed > div {
+  visibility: hidden;
+  transition-delay: 220ms;
 }
 
 /* hover lift for cards (only where hover exists) */

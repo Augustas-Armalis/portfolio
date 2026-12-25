@@ -17,6 +17,19 @@ Next.js (static export), React Three Fiber, Tailwind v4, Motion, Zustand. Deploy
 
 Asset credits are in [CREDITS.md](CREDITS.md).
 
+## The operating system
+
+`src/store.ts` holds the session: which windows are open, their order, the wallpaper, the settings. A window's position and size are motion values in `src/components/Window.tsx`, so dragging one never draws the rest of the desktop again.
+
+- **Desktop:** `Desktop.tsx` puts together the `MenuBar`, `Dock`, `DesktopIcons`, `Overview` (every window at once), `Window` and `LookWindow` (Quick Look). `origin.ts` remembers what was pressed, so a window opens from it and closes back to it. `keys.ts` sends the keyboard to the app in front.
+- **Phone:** `PhoneOS.tsx`. `phoneShots.tsx` takes the pictures of screens shown in the app switcher and under a back swipe.
+- **Apps:** one file each in `src/components/apps/`, loaded when first opened. Shared controls and the springs (`M`) are in `ui.tsx`: use those rather than a new curve.
+- **Addresses:** `src/links.ts` gives every app, project and song its page. Copy Link uses the same list.
+
+### Wallpapers
+
+`src/wallpapers.ts` lists them. Those made from the site's own worlds are in `public/wallpapers/worlds/`: a still (`<id>.webp`, `<id>-phone.webp`) and a silent 11-second loop beside it (`.mp4`), with thumbnails in `public/wallpapers/thumbs/`. The still is always shown first; the loop loads only for the chosen wallpaper, once the desktop is up, and stops when a window fills the screen, the tab is hidden or motion is reduced (`Wallpaper.tsx`).
+
 ## Adding photos and films to the Gallery
 
 Drop the originals in a folder (or in `media/inbox/`, which git ignores) and run:

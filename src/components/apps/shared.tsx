@@ -46,3 +46,27 @@ export function useCopied() {
   useEffect(() => () => window.clearTimeout(t.current), []);
   return { copied, copy };
 }
+
+export const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+// Sites known to refuse framing (X-Frame-Options or CSP frame-ancestors). Their error can't be read from outside the
+// frame, so they get the explanation at once instead of a browser error inside the window.
+const NO_FRAME = [
+  "google.", "youtube.com", "x.com", "twitter.com", "facebook.com", "instagram.com", "threads.net", "linkedin.com",
+  "github.com", "spotify.com", "gitlab.com", "reddit.com", "amazon.", "apple.com", "duckduckgo.com", "wikipedia.org", "stackoverflow.com",
+  "medium.com", "figma.com", "notion.so", "dribbble.com", "behance.net", "chatgpt.com", "openai.com", "tiktok.com",
+  "pinterest.", "netflix.com", "vercel.com", "brave.com", "qwant.com", "ecosia.org", "startpage.com", "bsky.app",
+  // his own that do, too
+  "lunor.design", "capto.video",
+];
+export const refusesFrames = (url: string) => {
+  const h = hostOf(url);
+  if (/youtube\.com$/.test(h) && /\/embed\//.test(url)) return false;
+  return NO_FRAME.some((d) => (d.endsWith(".") ? h.startsWith(d) || h.includes(`.${d}`) : h === d || h.endsWith(`.${d}`)));
+};

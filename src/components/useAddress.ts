@@ -3,15 +3,17 @@
 import { useEffect } from "react";
 import { tracks } from "@/content";
 import { asked, linkFor } from "@/links";
-import { frontApp, isUp, useOS } from "@/store";
+import { isUp, useOS } from "@/store";
 
 const HOME = "Augustas Armalis: design engineer and founder";
 
 function here() {
   const s = useOS.getState();
   if (!isUp(s)) return null;
-  // the same app the menu bar names: none while the desktop itself was last clicked
-  const app = s.isMobile ? s.phoneApp : frontApp(s);
+  // the app the menu bar names, and none while the desktop itself was last clicked; with Quick Look over the windows,
+  // still the one under it
+  const under = s.desk ? null : (s.windows.filter((w) => !w.min).sort((a, b) => b.z - a.z)[0]?.id ?? null);
+  const app = s.isMobile ? s.phoneApp : under;
   if (!app) return null;
   const on = tracks.find((t) => t.title === s.playing);
   if (on) asked.song = on.id;

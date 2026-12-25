@@ -108,7 +108,7 @@ function VideoPlaying({ t, compact }: { t: Track; compact: boolean }) {
         <iframe
           title={`${t.title}, on YouTube`}
           src={`https://www.youtube-nocookie.com/embed/${t.youtube}?autoplay=1&rel=0&playsinline=1&modestbranding=1`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allow="autoplay; encrypted-media; picture-in-picture"
           allowFullScreen
           className="block aspect-video w-full border-0"
         />

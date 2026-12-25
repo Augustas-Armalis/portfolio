@@ -10,14 +10,14 @@ import { copiesOf, projectGroups, projects, type AppId, type Project } from "@/c
 import { urlFor } from "@/links";
 import { useOS } from "@/store";
 import { AppIcon } from "../icons";
-import { useCopied } from "./shared";
+import { refusesFrames, useCopied } from "./shared";
 import { Btn, dragFile, InfoGrid, List, ListRow, QuickLook, SectionHeader, StatsRow, useChrome } from "../ui";
 
 // GitHub and the like refuse to be shown inside a page, and a phone has its own browser: those open in a new tab.
 // Everything else opens in the OS's own Browser.
 export function useOpenLink() {
   const openUrl = useOS((s) => s.openUrl);
-  return (href: string) => (/github\.com|x\.com|youtube\.com|spotify\.com|linkedin\.com/.test(href) ? window.open(href, "_blank", "noopener") : openUrl(href));
+  return (href: string) => (refusesFrames(href) ? window.open(href, "_blank", "noopener") : openUrl(href));
 }
 
 const eyebrowOf = (id: AppId, p: Project) => {

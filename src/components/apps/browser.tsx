@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bookCall, contactList, projects, type AppId, type Channel } from "@/content";
 import { AppIcon } from "../icons";
 import { Btn, List, ListRow, SectionHeader, useChrome } from "../ui";
-import { XMark } from "./shared";
+import { hostOf, refusesFrames, XMark } from "./shared";
 import { useOS } from "@/store";
 
 // Searches go to Bing: it is the one large engine that lets itself be shown in a frame (Google, DuckDuckGo, Brave,
@@ -26,28 +26,6 @@ export function toUrl(raw: string): string {
   if (/^(localhost|[\w-]+(\.[\w-]+)*\.[a-z]{2,})(:\d+)?([/?#].*)?$/i.test(s)) return `https://${s}`;
   return SEARCH + encodeURIComponent(s);
 }
-
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-};
-
-// Sites known to refuse framing (X-Frame-Options or CSP frame-ancestors). Their error can't be read from outside the
-// frame, so they get the explanation at once instead of a browser error inside the window.
-const NO_FRAME = [
-  "google.", "youtube.com", "x.com", "twitter.com", "facebook.com", "instagram.com", "threads.net", "linkedin.com",
-  "github.com", "gitlab.com", "reddit.com", "amazon.", "apple.com", "duckduckgo.com", "wikipedia.org", "stackoverflow.com",
-  "medium.com", "figma.com", "notion.so", "dribbble.com", "behance.net", "chatgpt.com", "openai.com", "tiktok.com",
-  "pinterest.", "netflix.com", "vercel.com", "brave.com", "qwant.com", "ecosia.org", "startpage.com", "bsky.app",
-];
-const refusesFrames = (url: string) => {
-  const h = hostOf(url);
-  if (/youtube\.com$/.test(h) && /\/embed\//.test(url)) return false;
-  return NO_FRAME.some((d) => (d.endsWith(".") ? h.startsWith(d) || h.includes(`.${d}`) : h === d || h.endsWith(`.${d}`)));
-};
 
 // a page that hasn't said it loaded by then is treated as refused
 const TIMEOUT = 10000;
@@ -289,7 +267,7 @@ export function Browser({ start = null, title, lead, end, side }: { start?: stri
               title={first ? title : host}
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
               referrerPolicy="strict-origin-when-cross-origin"
-              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+              allow="autoplay; encrypted-media; picture-in-picture"
               allowFullScreen
               onLoad={() => setState((s) => (s === "loading" ? "done" : s))}
               className={`absolute inset-0 h-full w-full border-0 bg-white transition-opacity duration-300 ${state === "done" ? "opacity-100" : "opacity-0"}`}
