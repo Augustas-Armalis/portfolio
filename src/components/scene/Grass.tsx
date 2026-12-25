@@ -561,7 +561,9 @@ export function WorldGrass({ def, pal, tip = [0.5, 0.5, 0.2], mobile, density = 
   return (
     <>
       {geos.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats[i]} frustumCulled={false} />
+        // (the blades stand round the eye that is drawing them: through a gate's window that is not the camera, and the
+        // world beyond was seen without its grass until the plane was in it)
+        <mesh key={i} geometry={g} material={mats[i]} frustumCulled={false} onBeforeRender={(_r, _s, eye) => void mats[i].uniforms.uCenter.value.set(eye.position.x - ORIGIN.x, eye.position.z - ORIGIN.z)} />
       ))}
     </>
   );
