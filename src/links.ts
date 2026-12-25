@@ -75,3 +75,9 @@ export const shareImage = (l: AppLink) => `/og/${l.path.replace("/", "-")}.jpg`;
 
 // `song`: the one Records is on, for the address bar. `open`: one an address named, for Records to come up on, once.
 export const asked: { song: string | null; open: string | null } = { song: null, open: null };
+
+// the address in full, to send to someone: null for an app that has none (Settings, Trash)
+export const urlFor = (app: AppId, song?: string | null) => {
+  const l = linkFor(app, song);
+  return l && `https://augustasarmalis.com/${l.path}/`;
+};

@@ -10,7 +10,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefOb
 import { createPortal } from "react-dom";
 import { type DeskItem } from "@/content";
 import { frontApp, isUp, useOS, usePicture } from "@/store";
-import { useContextMenu, type MenuAction } from "./Menu";
+import { copyLink, useContextMenu, type MenuAction } from "./Menu";
 import { dockBox } from "./origin";
 import { DeskArt, Resume, useDeskItems } from "./shell";
 import { FILE_MIME, M, QuickLook, reducedMotion, type LookItem } from "./ui";
@@ -282,7 +282,7 @@ export function DesktopIcons({ area }: { area: RefObject<HTMLDivElement | null> 
             useOS.getState().setDesk();
             if (!sel.includes(it.id)) setSel([it.id]);
             const first: MenuAction = "app" in it.open ? { label: "Open", icon: AppWindow, run: () => run(it) } : { label: "Quick Look", icon: Eye, hint: "Space", run: () => run(it) };
-            ctx.open(e, [first, "sep", clean]);
+            ctx.open(e, [first, ...("app" in it.open ? copyLink(it.open.app) : []), "sep", clean]);
           }}
         />
       ))}

@@ -3,12 +3,14 @@
 // Projects: one App Store-style page per project. Its icon and name with the big button (Get, Open or Visit), the
 // figures, a film and pictures, the story in his words, the files of a public repository and the facts.
 
-import { ArrowUpRight, FileText } from "lucide-react";
+import { ArrowUpRight, Check, FileText, Link } from "lucide-react";
 import { Sym } from "../symbols";
 import { useEffect, useState } from "react";
 import { copiesOf, projectGroups, projects, type AppId, type Project } from "@/content";
+import { urlFor } from "@/links";
 import { useOS } from "@/store";
 import { AppIcon } from "../icons";
+import { useCopied } from "./shared";
 import { Btn, dragFile, InfoGrid, List, ListRow, QuickLook, SectionHeader, StatsRow, useChrome } from "../ui";
 
 // GitHub and the like refuse to be shown inside a page, and a phone has its own browser: those open in a new tab.
@@ -133,6 +135,8 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
     p.link && { k: "Website", v: p.link.label },
   ].filter((x): x is { k: string; v: string } => !!x);
   const pad = compact ? "px-5" : "px-10 @max-[559px]:px-6";
+  const url = urlFor(id);
+  const { copied, copy } = useCopied();
   return (
     <article className="@container pb-12">
       {/* a window's top edge stays readable once the page scrolls under the traffic lights */}
@@ -150,6 +154,10 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
                 {p.get.label}
               </Btn>
               {p.get.sub && <span className="t-cap leading-tight text-[var(--label-3)]">{p.get.sub}</span>}
+              {/* where the App Store keeps Share (on the Mac this is in the app's menu) */}
+              {compact && url && (
+                <Btn variant="tinted" capsule iconOnly label="Copy link" icon={<Sym icon={copied ? Check : Link} size={16} weight={copied ? "bold" : "medium"} />} onClick={() => (copy("link", url), useOS.getState().setActivity({ kind: "sent" }))} className="ml-auto" />
+              )}
             </div>
           )}
         </div>

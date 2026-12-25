@@ -11,7 +11,7 @@ import { apps, deskSharedApps, dockApps, type AppId } from "@/content";
 import { frontApp, useOS, usePicture } from "@/store";
 import { AppIcon } from "./Apps";
 import { TrashArt } from "./icons";
-import { useContextMenu, type MenuAction } from "./Menu";
+import { copyLink, useContextMenu, type MenuAction } from "./Menu";
 import { registerDock } from "./origin";
 import { M, glass, reducedMotion } from "./ui";
 import { pointerGesture } from "./windowFrame";
@@ -155,21 +155,41 @@ export function Dock() {
     if (on && amp.get() === 0 && amp.isAnimating()) return;
     animate(amp, on ? 1 : 0, M.pop);
   };
+  // Whether the pointer is still in the Dock is asked of the page itself: a right-click menu belongs to the Dock but
+  // is drawn elsewhere, so an ordinary "leave" never came once the pointer had gone out through it, and the icon
+  // stayed large. While it is over that menu the Dock holds its shape, as the Mac's does.
   const near = useRef(false);
+  const zone = useRef<HTMLDivElement>(null);
+  const onAway = useCallback(
+    (e: PointerEvent) => {
+      const at = e.target as Element | null;
+      if (e.type === "pointermove" && (zone.current?.contains(at) || at?.closest?.("[role=menu]"))) return;
+      window.removeEventListener("pointermove", onAway, true);
+      document.documentElement.removeEventListener("pointerleave", onAway);
+      if (!near.current) return;
+      near.current = false;
+      animate(amp, 0, M.pop);
+    },
+    [amp],
+  );
   const onMove = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || held.current || reducedMotion()) return;
+    if (e.pointerType !== "mouse" || held.current || reducedMotion() || !zone.current?.contains(e.target as Element)) return;
     px.current = e.clientX - last.current.left;
     if (!near.current) {
       near.current = true;
       swell(true);
+      window.addEventListener("pointermove", onAway, true);
+      document.documentElement.addEventListener("pointerleave", onAway);
     }
     redraw();
   };
-  const onLeave = () => {
-    if (!near.current) return;
-    near.current = false;
-    swell(false);
-  };
+  useEffect(
+    () => () => {
+      window.removeEventListener("pointermove", onAway, true);
+      document.documentElement.removeEventListener("pointerleave", onAway);
+    },
+    [onAway],
+  );
 
   // drag a resident icon along the Dock: it stays under the pointer and the others make way
   const [dragging, setDragging] = useState<AppId | null>(null);
@@ -226,7 +246,7 @@ export function Dock() {
   return (
     <motion.div initial={{ y: 90 }} animate={{ y: 0 }} transition={{ ...M.arrive, delay: 0.2 }} className="pointer-events-none absolute inset-x-0 bottom-0 z-[1900] flex justify-center">
       {/* the pointer is in the Dock down to the very edge of the screen */}
-      <div onPointerMove={onMove} onPointerLeave={onLeave} className="pointer-events-auto pb-[6px]" data-dock="">
+      <div ref={zone} onPointerMove={onMove} className="pointer-events-auto pb-[6px]" data-dock="">
         <div ref={row} className="relative flex h-[66px] items-end px-[7px] pb-[2px]" style={{ gap: GAP }}>
           {/* the material is its own layer, so the names above the icons can blur the wallpaper too */}
           <div ref={bar} aria-hidden data-glass="" className={`${glass("dock")} pointer-events-none absolute inset-0 origin-left rounded-[24px]`} />
@@ -316,9 +336,9 @@ function DockIcon({
             id === "trash"
               ? [{ label: "Open", icon: AppWindow, run: () => s.open(id) }, "sep", { label: "Empty Trash", icon: Trash2, disabled: !trashFull, run: s.emptyTrash }]
               : w
-                ? [{ label: "Show", icon: AppWindow, run: () => s.open(id) }, ...(w.min ? [] : [{ label: "Minimise", icon: Minus, run: () => s.toggleMin(id) }]), "sep", { label: "Quit", icon: X, run: () => s.close(id) }]
-                : [{ label: "Open", icon: AppWindow, run: () => s.open(id) }];
-          ctx.open(e, items, e.currentTarget.getBoundingClientRect());
+                ? [{ label: "Show", icon: AppWindow, run: () => s.open(id) }, ...(w.min ? [] : [{ label: "Minimise", icon: Minus, run: () => s.toggleMin(id) }]), ...copyLink(id), "sep", { label: "Quit", icon: X, run: () => s.close(id) }]
+                : [{ label: "Open", icon: AppWindow, run: () => s.open(id) }, ...copyLink(id)];
+          ctx.open(e, items, (e.currentTarget.querySelector(".dock-art") ?? e.currentTarget).getBoundingClientRect());
         }}
         data-trash={id === "trash" ? "" : undefined}
         className="dock-btn relative block origin-bottom after:absolute after:-inset-x-[2px] after:-bottom-[14px] after:top-0 after:content-['']"

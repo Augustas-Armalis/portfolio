@@ -4,15 +4,23 @@
 // the Mac's do: press a title, slide to an item and let go; or click it open and click an item; or walk it with the
 // arrow keys. What was chosen blinks once and the menu goes.
 
-import { Check } from "lucide-react";
+import { Check, Link } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import type { AppId } from "@/content";
+import { urlFor } from "@/links";
 import { Sym, type SymIcon } from "./symbols";
 import { M, glass, reducedMotion } from "./ui";
 
 // `done`: what the row says for a moment once it has been chosen, for an action whose result is nowhere on screen
 export type MenuAction = { label: string; run: () => void; done?: string; hint?: string; icon?: SymIcon; art?: ReactNode; checked?: boolean; disabled?: boolean } | "sep";
+
+/** "Copy Link", for an app (or a song) that has an address of its own; nothing for one that has not. */
+export function copyLink(app: AppId, song?: () => string | null): MenuAction[] {
+  const run = () => void navigator.clipboard?.writeText(urlFor(app, song?.())!).catch(() => {});
+  return urlFor(app) ? [{ label: "Copy Link", icon: Link, done: "Copied", run }] : [];
+}
 
 /** Close when something outside is pressed. It listens on the way down, so nothing underneath can keep it from hearing. */
 export function useDismiss(open: boolean, close: () => void, inside: RefObject<HTMLElement | null>) {

@@ -8,11 +8,12 @@ import { flightMusicPrime } from "@/lib/flightMusic";
 import { handoff } from "@/lib/handoff";
 import { lastShots, ShotView, takeShot, type Shot } from "./phoneShots";
 import { Wallpaper } from "./Wallpaper";
+import { urlFor } from "@/links";
 import { isUp, useOS, usePicture } from "@/store";
 import { AppIcon, AppView, LiveWallpaper, player, usePlayer, warmOnApproach } from "./Apps";
 import { Bars, PowerOverlay } from "./shell";
 import { IconFace } from "./icons";
-import { BookOpen, Check, ChevronLeft, Folder as FolderSym, Images, Music, Pause, Play, Power, Send, Wifi, X } from "lucide-react";
+import { AppWindow as OpenSym, BookOpen, Check, ChevronLeft, Folder as FolderSym, Images, Link, Music, Pause, Play, Power, Send, Wifi, X } from "lucide-react";
 import { Sym } from "./symbols";
 import { Chrome, EASE_OUT, glass, instantly, M, PhoneBack, PhoneNav, reducedMotion, SPRING_GLASS, sfx, useEdgeSwipe, useGlassScope, useLiveInterval, type PhoneDetail } from "./ui";
 import { useClock, useDate } from "./useClock";
@@ -382,8 +383,9 @@ function HomeIcon({ id, label, onOpen }: { id: AppId; label?: string; onOpen: (i
 // The menu a long press opens: the page behind goes soft, the icon stays where it was, lifted, and the menu grows out
 // of it, above the icon when there is no room under it.
 function IconMenu({ id, rect, onOpen, onClose }: { id: AppId; rect: Origin; onOpen: Open; onClose: () => void }) {
+  const url = urlFor(id);
   const W = 220;
-  const H = 44;
+  const H = url ? 88 : 44;
   const below = rect.y + rect.h + 10 + H < window.innerHeight - 24;
   const left = Math.min(window.innerWidth - W - 16, Math.max(16, rect.x));
   // the finger that opened the menu lets go over it, and that is not a tap on it: only a touch that began here counts
@@ -411,8 +413,24 @@ function IconMenu({ id, rect, onOpen, onClose }: { id: AppId; rect: Origin; onOp
           }}
           className="press-row flex h-11 w-full items-center px-4 text-left text-[17px] tracking-[-0.02em] text-ink"
         >
-          Open {phoneTitle(id)}
+          <span className="min-w-0 flex-1 truncate">Open {phoneTitle(id)}</span>
+          <Sym icon={OpenSym} size={19} />
         </button>
+        {url && (
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(url).catch(() => {});
+              // the island says it was copied
+              useOS.getState().setActivity({ kind: "sent" });
+              onClose();
+            }}
+            className="press-row flex h-11 w-full items-center px-4 text-left text-[17px] tracking-[-0.02em] text-ink shadow-[inset_0_0.5px_0_var(--separator-opaque)]"
+          >
+            <span className="min-w-0 flex-1">Copy Link</span>
+            <Sym icon={Link} size={19} />
+          </button>
+        )}
       </motion.div>
     </motion.div>
   );

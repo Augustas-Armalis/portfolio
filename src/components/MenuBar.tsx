@@ -6,10 +6,11 @@ import { AnimatePresence, motion } from "motion/react";
 import { AppWindow, Info, LayoutGrid, List, Maximize2, Minus, Moon, Pause, Play, Power, RotateCcw, Search, Settings, Settings2, Trash2, Wallpaper as WallpaperSym, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { apps, deskSharedApps, dockApps, mainWork, timeline, tracks, type AppId } from "@/content";
+import { asked, urlFor } from "@/links";
 import { frontApp, useOS } from "@/store";
 import { AppIcon, player, usePlayer } from "./Apps";
 import { SystemMenuMark } from "./Mark";
-import { MenuList, useDismiss, type MenuAction } from "./Menu";
+import { copyLink, MenuList, useDismiss, type MenuAction } from "./Menu";
 import { Bars } from "./shell";
 import { Sym } from "./symbols";
 import { M, Segmented, glass, reducedMotion, sfx, useMorph } from "./ui";
@@ -286,6 +287,8 @@ export function MenuBar() {
       ],
       app: front
         ? [
+            ...copyLink(front, front === "records" ? () => asked.song : undefined),
+            ...(urlFor(front) ? (["sep"] as MenuAction[]) : []),
             { label: `Hide ${apps[front].title}`, icon: Minus, run: () => s.toggleMin(front) },
             "sep",
             { label: `Quit ${apps[front].title}`, icon: X, run: () => s.close(front) },

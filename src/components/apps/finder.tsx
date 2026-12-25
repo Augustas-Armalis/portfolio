@@ -2,12 +2,13 @@
 
 // Finder: Projects, Games, Music, Photos, Documents.
 
-import { ArrowDownToLine, ArrowDownUp, ChevronRight } from "lucide-react";
+import { AppWindow, ArrowDownToLine, ArrowDownUp, ChevronRight } from "lucide-react";
 import { Sym, type PartName } from "../symbols";
 import { useState } from "react";
 import { comingSoon, owner, places, type AppId, type FinderItem, type PlaceId } from "@/content";
 import { Resume } from "../shell";
 import { useOS } from "@/store";
+import { copyLink, useContextMenu } from "../Menu";
 import { AppIcon, DocArt, FolderArt } from "../icons";
 import { Btn, glass, GlassMenu, TabBar, List, ListRow, SectionHeader, QuickLook, SearchField, Segmented, SplitView, Toolbar, useChrome, type LookItem } from "../ui";
 import { player } from "./player";
@@ -101,6 +102,12 @@ export function Finder({ start }: { start: PlaceId }) {
     } else if (it.app) openAny(it.app);
     else if (it.look) setLook(it.look.type === "resume" ? { title: it.name, node: <Resume /> } : { title: it.name, src: it.look.src });
   };
+  const ctx = useContextMenu();
+  const menu = (it: FinderItem, e: React.MouseEvent) => {
+    setSel(it.id);
+    const link = it.track ? copyLink("records", () => it.track ?? null) : it.app ? copyLink(it.app) : [];
+    ctx.open(e, [{ label: it.download ? "Download" : "Open", icon: it.download ? ArrowDownToLine : AppWindow, disabled: it.soon, run: () => run(it) }, ...link]);
+  };
   const sections = [{ title: "Favourites", items: places.map((p) => ({ id: p.id, label: p.title, icon: <Sym icon={PLACE_SYM[p.id]} size={16} className="text-[var(--accent-text)]" /> })) }];
   const empty = <div className="t-sub py-16 text-center text-ink-3">{`Nothing here matches “${q.trim()}”.`}</div>;
 
@@ -164,6 +171,7 @@ export function Finder({ start }: { start: PlaceId }) {
                       key={it.id}
                       onPointerDown={(e) => (e.stopPropagation(), setSel(it.id))}
                       onDoubleClick={() => run(it)}
+                      onContextMenu={(e) => menu(it, e)}
                       onKeyDown={(e) => e.key === "Enter" && run(it)}
                       onMouseEnter={it.soon ? () => setSoon(it.id) : undefined}
                       onMouseLeave={it.soon ? () => setSoon(null) : undefined}
@@ -191,6 +199,7 @@ export function Finder({ start }: { start: PlaceId }) {
                       key={it.id}
                       onPointerDown={(e) => (e.stopPropagation(), setSel(it.id))}
                       onDoubleClick={() => run(it)}
+                      onContextMenu={(e) => menu(it, e)}
                       onKeyDown={(e) => e.key === "Enter" && run(it)}
                       className={`flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2 text-left outline-none ${on ? "bg-[var(--accent)] text-white" : "text-ink odd:bg-[var(--fill-2)] focus-visible:bg-[var(--accent)] focus-visible:text-white"}`}
                     >
@@ -262,6 +271,7 @@ export function Finder({ start }: { start: PlaceId }) {
         width={188}
         detail={macDetail}
       />
+      {ctx.node}
       <QuickLook items={look ? [look] : []} index={look ? 0 : null} onClose={() => setLook(null)} />
     </>
   );
