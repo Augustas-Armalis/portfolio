@@ -173,10 +173,13 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
 }
 
 export function ProjectApp({ id }: { id: AppId }) {
+  const { compact } = useChrome();
   const p = projects[id];
   if (!p) return null;
   return (
-    <div className="h-full overflow-y-auto bg-[var(--bg)]">
+    // on the phone the screen itself scrolls: a scroller of its own would end above the home indicator, in mid-line,
+    // and the bar at the top would never hear of it
+    <div className={compact ? "bg-[var(--bg)]" : "h-full overflow-y-auto bg-[var(--bg)]"}>
       <ProductPage id={id} p={p} />
     </div>
   );

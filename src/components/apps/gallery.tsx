@@ -235,7 +235,7 @@ function Viewer({ list, index, setIndex, close: put, label, originOf }: { list: 
     }
     pending.current = d;
     // landed a frame later: the animation writes its last value after onComplete, which would undo the reset
-    anim.current = animate(x, -d * width(), { type: "spring", bounce: 0, duration: 0.34, velocity, onComplete: () => requestAnimationFrame(() => tok.current === t && land()) });
+    anim.current = animate(x, -d * width(), { ...M.push, velocity, onComplete: () => requestAnimationFrame(() => tok.current === t && land()) });
   };
   const hasKeys = useHasKeys();
   useEffect(() => {

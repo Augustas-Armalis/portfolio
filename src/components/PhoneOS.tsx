@@ -2,10 +2,12 @@
 
 import { AnimatePresence, animate, motion, useMotionValue, useScroll, useTransform, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { flushSync } from "react-dom";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { apps, dockApps, gallery, gameApps, mainWork, playableTracks, projectApps, projectGroups, projects, sharedApps, shots, timeline, tracks, type AppId } from "@/content";
 import { flightMusicPrime } from "@/lib/flightMusic";
 import { handoff } from "@/lib/handoff";
+import { lastShots, ShotView, takeShot, type Shot } from "./phoneShots";
+import { Wallpaper } from "./Wallpaper";
 import { isUp, useOS, usePicture } from "@/store";
 import { AppIcon, AppView, LiveWallpaper, player, usePlayer, warmOnApproach } from "./Apps";
 import { Bars, PowerOverlay } from "./shell";
@@ -39,12 +41,16 @@ function Island({ real }: { real: boolean }) {
   useEffect(() => {
     if (!track) setBig(false);
   }, [track]);
-  const size = { idle: [126, 37, 19], music: [168, 37, 19], sent: [168, 37, 19], big: [356, 172, 44] }[mode];
-  const onTap = () => {
+  // It is always the size of the open island and only shows as much of itself as it needs: nothing is laid out
+  // again while it grows, and a tap outside what shows goes to what is under it.
+  const [w, h, r] = { idle: [126, 37, 18.5], music: [168, 37, 18.5], sent: [168, 37, 18.5], big: [356, 172, 44] }[mode];
+  const cut = `inset(0px ${(356 - w) / 2}px ${172 - h}px ${(356 - w) / 2}px round ${r}px)`;
+  const onTap = (e: React.MouseEvent) => {
     if (held.current) return;
+    const from = useOS.getState().phoneApp ? undefined : rectOf(e.currentTarget);
     if (mode === "big") return setBig(false);
-    if (mode === "music") openPhoneApp("records");
-    if (mode === "sent") openPhoneApp("contact");
+    if (mode === "music") openPhoneApp("records", from);
+    if (mode === "sent") openPhoneApp("contact", from);
   };
   return (
     // on a real phone there is a real island above this: ours is only a pill that appears, under the safe area,
@@ -52,7 +58,7 @@ function Island({ real }: { real: boolean }) {
     <div className={`pointer-events-none absolute inset-x-0 z-[90] flex justify-center top-[var(--phone-island)]`} data-island={mode}>
       <motion.div
         initial={false}
-        animate={{ width: size[0], height: size[1], borderRadius: size[2], opacity: real && mode === "idle" ? 0 : 1, scale: real && mode === "idle" ? 0.6 : 1 }}
+        animate={{ clipPath: cut, opacity: real && mode === "idle" ? 0 : 1, scale: real && mode === "idle" ? 0.6 : 1 }}
         transition={SPRING_GLASS}
         onPointerDown={() => {
           held.current = false;
@@ -64,11 +70,11 @@ function Island({ real }: { real: boolean }) {
         onPointerUp={() => window.clearTimeout(hold.current)}
         onPointerLeave={() => window.clearTimeout(hold.current)}
         onClick={onTap}
-        className={`relative overflow-hidden bg-black text-white ${mode === "idle" ? "" : "pointer-events-auto"}`}
+        className={`relative h-[172px] w-[356px] shrink-0 origin-top bg-black text-white ${mode === "idle" ? "" : "pointer-events-auto"}`}
       >
-        <AnimatePresence mode="popLayout" initial={false}>
+        <AnimatePresence initial={false}>
           {mode === "music" && track && (
-            <motion.div key="m" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: M.out }} transition={M.fade} className="absolute inset-0 flex items-center justify-between px-[7px]">
+            <motion.div key="m" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: M.out }} transition={M.fade} className="absolute left-[94px] top-0 flex h-[37px] w-[168px] items-center justify-between px-[7px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={track.cover} alt="" className="h-[25px] w-[25px] rounded-[9px] object-cover" />
               <span className="pr-2 text-[#9b8cff]">
@@ -77,7 +83,7 @@ function Island({ real }: { real: boolean }) {
             </motion.div>
           )}
           {mode === "sent" && (
-            <motion.div key="s" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: M.out }} transition={M.fade} className="absolute inset-0 flex items-center justify-between px-3">
+            <motion.div key="s" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: M.out }} transition={M.fade} className="absolute left-[94px] top-0 flex h-[37px] w-[168px] items-center justify-between px-3">
               <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#30D158] text-black">
                 <Sym icon={Check} size={14} weight="bold" />
               </span>
@@ -163,9 +169,10 @@ function Lock({ onPower, lift, onPeek }: { onPower: () => void; lift: MotionValu
   // swipe up to open: the lock screen follows the finger with the home screen settling in under it; let go high
   // enough (or with a flick) and it carries on up from where it is, otherwise it drops back
   // a way in from the lock screen: open, then that app
-  const openFrom = (id: AppId) => {
+  const openFrom = (id: AppId, el: Element) => {
+    const from = rectOf(el);
     login();
-    window.setTimeout(() => useOS.getState().openPhoneApp(id), 0);
+    window.setTimeout(() => useOS.getState().openPhoneApp(id, from), 0);
   };
   const lifting = useRef<{ id: number; x0: number; y0: number; on: boolean; hist: { y: number; t: number }[] } | null>(null);
   // a long press anywhere on the lock screen asks about power, as holding the side button would
@@ -249,7 +256,7 @@ function Lock({ onPower, lift, onPeek }: { onPower: () => void; lift: MotionValu
             animate={{ opacity: 1 }}
             transition={{ ...M.arrive, delay: 0.45 }}
             data-glass=""
-            onClick={(e) => (e.stopPropagation(), !held.current && openFrom(mainWork.id as AppId))}
+            onClick={(e) => (e.stopPropagation(), !held.current && openFrom(mainWork.id as AppId, e.currentTarget))}
             className={`${glass("widget-dark")} glass-press flex min-w-0 flex-1 items-center gap-3 rounded-[26px] py-3 pl-3 pr-4 text-left`}
           >
             <AppIcon id={mainWork.id as AppId} size={40} />
@@ -268,7 +275,7 @@ function Lock({ onPower, lift, onPeek }: { onPower: () => void; lift: MotionValu
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ ...M.pop, delay: 0.5 + n * 0.04 }}
                 data-glass=""
-                onClick={(e) => (e.stopPropagation(), !held.current && openFrom(w.id))}
+                onClick={(e) => (e.stopPropagation(), !held.current && openFrom(w.id, e.currentTarget))}
                 className={`${glass("widget-dark")} glass-press flex h-11 w-11 items-center justify-center rounded-full text-white`}
               >
                 <Sym icon={w.icon} size={18} weight="semibold" />
@@ -297,10 +304,10 @@ function Lock({ onPower, lift, onPeek }: { onPower: () => void; lift: MotionValu
           transition={{ ...M.arrive, delay: 0.6 }}
           data-glass=""
           data-lock-back=""
-          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
-            onPower();
+            // (a swipe up that began here opened the phone, or a long press has already asked)
+            if (!held.current) onPower();
           }}
           className={`glass-press mt-4 flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-[15px] font-medium tracking-[-0.015em] text-white ${glass("btn-dark")}`}
         >
@@ -319,38 +326,47 @@ type Origin = { x: number; y: number; w: number; h: number };
 // iOS calls it Settings
 const phoneTitle = (id: AppId) => (id === "settings" ? "Settings" : apps[id].title);
 
+// what a long press on an icon opens, and where that icon is (the home screen draws the menu, over everything on it)
+const HoldMenu = createContext<(m: { id: AppId; rect: Origin } | null) => void>(() => {});
+
 function HomeIcon({ id, label, onOpen }: { id: AppId; label?: string; onOpen: (id: AppId, o: Origin) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [held, setHeld] = useState(false);
+  const hold = useContext(HoldMenu);
+  const held = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const down = useRef<{ x: number; y: number } | null>(null);
-  const openIt = () => {
-    const r = ref.current!.getBoundingClientRect();
-    onOpen(id, { x: r.x, y: r.y, w: r.width, h: r.height });
-  };
+  const rect = () => rectOf(ref.current!);
+  const stop = () => window.clearTimeout(timer.current);
+  useEffect(() => stop, []);
   return (
     <div className="relative flex w-[60px] flex-col items-center gap-[5px]">
       <motion.button
         type="button"
         aria-label={`Open ${apps[id].title}`}
         onPointerDown={(e) => {
+          held.current = false;
           down.current = { x: e.clientX, y: e.clientY };
-          timer.current = window.setTimeout(() => setHeld(true), 450);
+          stop();
+          timer.current = window.setTimeout(() => {
+            held.current = true;
+            hold({ id, rect: rect() });
+          }, 420);
         }}
         // a finger that moves is swiping the page, not holding the icon
         onPointerMove={(e) => {
           const d = down.current;
-          if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) window.clearTimeout(timer.current);
+          if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) stop();
         }}
-        onPointerUp={() => window.clearTimeout(timer.current)}
-        onPointerCancel={() => window.clearTimeout(timer.current)}
-        onPointerLeave={() => window.clearTimeout(timer.current)}
-        onClick={() => !held && openIt()}
-        whileTap={{ scale: 0.92, filter: "brightness(0.9)" }}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onPointerLeave={stop}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={() => !held.current && onOpen(id, rect())}
+        whileTap={{ scale: 0.9, opacity: 0.82 }}
         transition={M.pop}
         className="no-callout"
       >
-        <div ref={ref}>
+        <div ref={ref} data-home-icon={id}>
           <AppIcon id={id} size={60} />
         </div>
       </motion.button>
@@ -359,34 +375,46 @@ function HomeIcon({ id, label, onOpen }: { id: AppId; label?: string; onOpen: (i
           {label ?? apps[id].title}
         </span>
       )}
-      <AnimatePresence>
-        {held && (
-          <>
-            <motion.div className="fixed inset-0 z-40" onClick={() => setHeld(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.97, transition: M.out }}
-              transition={M.pop}
-              style={{ transformOrigin: "top left" }}
-              data-glass=""
-              className={`${glass("pop")} absolute left-0 top-[68px] z-50 w-[220px] overflow-hidden rounded-[18px]`}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setHeld(false);
-                  openIt();
-                }}
-                className="flex h-11 w-full items-center px-4 text-left text-[15px] text-ink"
-              >
-                Open {apps[id].title}
-              </button>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
     </div>
+  );
+}
+
+// The menu a long press opens: the page behind goes soft, the icon stays where it was, lifted, and the menu grows out
+// of it, above the icon when there is no room under it.
+function IconMenu({ id, rect, onOpen, onClose }: { id: AppId; rect: Origin; onOpen: Open; onClose: () => void }) {
+  const W = 220;
+  const H = 44;
+  const below = rect.y + rect.h + 10 + H < window.innerHeight - 24;
+  const left = Math.min(window.innerWidth - W - 16, Math.max(16, rect.x));
+  // the finger that opened the menu lets go over it, and that is not a tap on it: only a touch that began here counts
+  const fresh = useRef(false);
+  return (
+    <motion.div className="absolute inset-0 z-[45]" exit={{ opacity: 1, transition: M.out }} onPointerDown={() => (fresh.current = true)} onClick={() => fresh.current && onClose()} role="dialog" aria-label={apps[id].title} data-icon-menu={id}>
+      <motion.div aria-hidden className="absolute inset-0 bg-black/25 backdrop-blur-[18px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: M.out }} transition={M.fade} />
+      <motion.div className="absolute" style={{ left: rect.x, top: rect.y }} initial={{ scale: 0.92 }} animate={{ scale: 1.08 }} exit={{ scale: 1, opacity: 0, transition: M.out }} transition={M.pop}>
+        <AppIcon id={id} size={rect.w} />
+      </motion.div>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.6 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.9, transition: M.out }}
+        transition={M.pop}
+        style={{ left, width: W, top: below ? rect.y + rect.h + 10 : rect.y - H - 10, transformOrigin: `${rect.x + rect.w / 2 - left}px ${below ? "0%" : "100%"}` }}
+        data-glass=""
+        className={`${glass("pop")} absolute overflow-hidden rounded-[18px]`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onOpen(id, rect);
+          }}
+          className="press-row flex h-11 w-full items-center px-4 text-left text-[17px] tracking-[-0.02em] text-ink"
+        >
+          Open {phoneTitle(id)}
+        </button>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -644,12 +672,12 @@ const HOME_APPS: AppId[] = [...dockApps, "taste"];
 const PAGES = 2;
 const GRID = "grid grid-cols-[repeat(4,60px)] justify-between";
 function Home({ onOpen, onFly }: { onOpen: Open; onFly: () => void }) {
-  const wp = usePicture();
-  const dark = wp.dark;
+  const dark = usePicture().dark;
   const dock: AppId[] = [...sharedApps, "about"];
   const [w, setW] = useState(() => (typeof window === "undefined" ? 390 : window.innerWidth));
   const [page, setPage] = useState(0);
   const [folder, setFolder] = useState<"projects" | "games" | null>(null);
+  const [menu, setMenu] = useState<{ id: AppId; rect: Origin } | null>(null);
   const x = useMotionValue(0);
   const edgeY = useRef<number | null>(null);
   const slide = useRef<AnimationPlaybackControls | null>(null);
@@ -677,7 +705,7 @@ function Home({ onOpen, onFly }: { onOpen: Open; onFly: () => void }) {
   const g = useRef<{ id: number; x0: number; y0: number; bx: number; axis: "x" | "y" | null; hist: { x: number; t: number }[] } | null>(null);
   const pager = {
     down: (e: React.PointerEvent<HTMLDivElement>) => {
-      if (folder || g.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (folder || menu || g.current || (e.pointerType === "mouse" && e.button !== 0)) return;
       g.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, bx: x.get(), axis: null, hist: [{ x: e.clientX, t: e.timeStamp }] };
     },
     move: (e: React.PointerEvent<HTMLDivElement>) => {
@@ -728,8 +756,9 @@ function Home({ onOpen, onFly }: { onOpen: Open; onFly: () => void }) {
   const openFromFolder: Open = (id, o) => onOpen(id, o);
   const pageCls = "flex h-full shrink-0 flex-col gap-[14px] px-[27px] pt-[calc(var(--phone-top)+10px)]";
   return (
-    <div className="wp-photo absolute inset-0 flex touch-none flex-col overflow-hidden" style={wp.live ? undefined : { backgroundImage: `url(${wp.src})` }}>
-      {wp.live && <LiveWallpaper />}
+    <HoldMenu.Provider value={setMenu}>
+    <div className="absolute inset-0 flex touch-none flex-col overflow-hidden">
+      <Wallpaper />
       {/* labels are white, as on iOS: a light picture is toned down so they still read */}
       <div aria-hidden className={`pointer-events-none absolute inset-0 ${dark ? "bg-[linear-gradient(180deg,rgb(0_0_0/0.18),transparent_22%,transparent_70%,rgb(0_0_0/0.22))]" : "bg-black/25"}`} />
       <motion.div
@@ -802,7 +831,23 @@ function Home({ onOpen, onFly }: { onOpen: Open; onFly: () => void }) {
         onPointerCancel={() => (edgeY.current = null)}
       />
       <AnimatePresence>{folder && <Folder key={folder} id={folder} onOpen={openFromFolder} onClose={() => setFolder(null)} />}</AnimatePresence>
+      <AnimatePresence>
+        {menu && (
+          <IconMenu
+            key="menu"
+            {...menu}
+            onOpen={(id, o) => {
+              setFolder(null);
+              // (Projects and Games are folders on the page and apps inside themselves)
+              if (!folder && (id === "projects" || id === "games")) setFolder(id);
+              else onOpen(id, o);
+            }}
+            onClose={() => setMenu(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
+    </HoldMenu.Provider>
   );
 }
 
@@ -811,7 +856,11 @@ function Home({ onOpen, onFly }: { onOpen: Open; onFly: () => void }) {
 // One open app as a card. Sideways the row scrolls (the browser's own scroll, with its momentum); up, the card
 // follows the finger and, let go high enough or with a flick, flies off and the app is closed; a tap opens it,
 // grown out of the card.
-function SwitcherCard({ id, n, onOpen, onClose }: { id: AppId; n: number; onOpen: (id: AppId, o: Origin) => void; onClose: (id: AppId) => void }) {
+// How much of the screen a card is, both ways: the card has the screen's own shape, so an app shrinks into it whole.
+const CARD = 0.62;
+// `landing`: the app itself is on its way into this card and will be shown by it the moment it arrives.
+function SwitcherCard({ id, n, landing, onOpen, onClose }: { id: AppId; n: number; landing: boolean; onOpen: (id: AppId, o: Origin) => void; onClose: (id: AppId) => void }) {
+  const shot = lastShots.get(id);
   const y = useMotionValue(0);
   const fade = useTransform(y, [0, -320], [1, 0]);
   const card = useRef<HTMLDivElement>(null);
@@ -825,18 +874,20 @@ function SwitcherCard({ id, n, onOpen, onClose }: { id: AppId; n: number; onOpen
       const a = s.hist[0];
       const b = s.hist[s.hist.length - 1];
       const v = e.type === "pointercancel" || b.t <= a.t ? 0 : ((b.y - a.y) / (b.t - a.t)) * 1000;
-      if (y.get() < -140 || v < -700) animate(y, -window.innerHeight, { type: "spring", bounce: 0, duration: 0.35, velocity: v, onComplete: () => onClose(id) });
+      if (y.get() < -140 || v < -700) animate(y, -window.innerHeight, { ...M.push, velocity: v, onComplete: () => onClose(id) });
       else animate(y, 0, { ...M.fling, velocity: v });
       return;
     }
     if (!s.dead && e.type === "pointerup" && card.current) onOpen(id, rectOf(card.current));
   };
   return (
+    // the others come in from the side they stand on, as the app in front settles among them
     <motion.div
-      initial={{ opacity: 0, scale: 0.9, y: 24 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.9, transition: M.out }}
-      transition={{ ...M.ui, delay: n * 0.035 }}
+      layout="position"
+      initial={landing ? false : { opacity: 0, x: 40 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, transition: M.out }}
+      transition={{ ...M.ui, delay: landing ? 0 : Math.min(n, 3) * 0.03 }}
       className="shrink-0 snap-center"
     >
       <motion.div
@@ -882,19 +933,26 @@ function SwitcherCard({ id, n, onOpen, onClose }: { id: AppId; n: number; onOpen
           tabIndex={0}
           aria-label={`Open ${phoneTitle(id)}`}
           onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && card.current && onOpen(id, rectOf(card.current))}
-          className={`relative h-[62dvh] w-[62vw] overflow-hidden rounded-[30px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.6)] ${dark ? "bg-[#1C1D20] text-white" : "bg-[#F2F2F7] text-ink"}`}
+          className={`relative overflow-hidden rounded-[30px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.6)] ${dark ? "bg-[#1C1D20] text-white" : "bg-[var(--bg-grouped)] text-ink"}`}
+          style={{ width: `${CARD * 100}vw`, height: `${CARD * 100}dvh`, visibility: landing ? "hidden" : undefined }}
         >
-          <span className="absolute left-4 top-5 text-[26px] font-bold leading-8 tracking-[0.01em]">{phoneTitle(id)}</span>
-          <span className="absolute inset-0 flex items-center justify-center">
-            <AppIcon id={id} size={76} />
-          </span>
+          {shot ? (
+            // the screen as it was left, at the size of the screen, drawn small
+            <span className="absolute left-0 top-0 block origin-top-left" style={{ width: "100vw", height: "100dvh", transform: `scale(${CARD})` }}>
+              <ShotView shot={shot} />
+            </span>
+          ) : (
+            <span className="absolute inset-0 flex items-center justify-center">
+              <AppIcon id={id} size={76} />
+            </span>
+          )}
         </div>
       </motion.div>
     </motion.div>
   );
 }
 
-function Switcher({ onOpen }: { onOpen: (id: AppId, o: Origin) => void }) {
+function Switcher({ onOpen, landing }: { onOpen: (id: AppId, o: Origin) => void; landing: AppId | null }) {
   const recents = useOS((s) => s.phoneRecents);
   const close = () => useOS.getState().setPhoneSwitcher(false);
   return (
@@ -903,9 +961,9 @@ function Switcher({ onOpen }: { onOpen: (id: AppId, o: Origin) => void }) {
       <motion.div aria-hidden className="absolute inset-0 bg-black/40 backdrop-blur-[20px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: M.out }} transition={M.fade} />
       {recents.length ? (
         <div onClick={(e) => e.stopPropagation()} className="relative flex snap-x snap-mandatory items-center gap-4 overflow-x-auto px-[19vw] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <AnimatePresence initial>
+          <AnimatePresence initial mode="popLayout">
             {recents.map((id, n) => (
-              <SwitcherCard key={id} id={id} n={n} onOpen={onOpen} onClose={(x) => useOS.getState().closeRecent(x)} />
+              <SwitcherCard key={id} id={id} n={n} landing={landing === id} onOpen={onOpen} onClose={(x) => (useOS.getState().closeRecent(x), lastShots.delete(x))} />
             ))}
           </AnimatePresence>
         </div>
@@ -980,6 +1038,17 @@ function AppScroll({ id, ground, dark, onClose, onBack }: { id: AppId; ground: s
       useOS.getState().setHeroDark(false);
     };
   }, [story, hero, scrollY]);
+  // a pushed screen starts at its top, and the one under it is where it was left when it comes back
+  const left = useRef(0);
+  const pushed = !!detail;
+  const was = useRef(pushed);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || was.current === pushed) return;
+    was.current = pushed;
+    if (pushed) left.current = el.scrollTop;
+    el.scrollTop = pushed ? 0 : left.current;
+  }, [pushed]);
   const title = detail?.title ?? phoneTitle(id);
   const btn = dark ? `${glass("btn-dark")} text-white/90` : `${glass("btn")} text-[#3C3C43]/75`;
   return (
@@ -1053,85 +1122,150 @@ type WindowProps = {
   enter: "icon" | "push";
   // 0 is the app in front, 1 the one under it; deeper ones wait out of sight with their state kept
   depth: number;
-  hidden: boolean;
+  // on its way out, over a home screen that already takes taps
+  closing: boolean;
+  // on its way into its card, over the switcher
+  landing: boolean;
   canPop: boolean;
   topX: MotionValue<number>;
-  onClosed: () => void;
+  // it has let go of the screen and is going home; onGone is when it gets there
+  onLeave: () => void;
+  onGone: () => void;
   onPop: () => void;
-  onLeaving?: (leaving: boolean) => void;
   // whether the home screen is fully hidden under this app (so it can stop drawing)
-  onCover?: (covered: boolean) => void;
-  // swipe up and hold: let go into the app switcher
-  onSwitcher?: () => void;
+  onCover: (covered: boolean) => void;
+  // swipe up and hold: let go into the app switcher, then the app is inside its card
+  onSwitcher: () => void;
+  onLanded: () => void;
 };
-function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, onPop, onLeaving, onCover, onSwitcher }: WindowProps) {
+// where an app goes home to: its icon on the page in sight (or its folder's), else nothing
+function iconOf(id: AppId): Origin | null {
+  const folder = projectApps.includes(id) ? "projects" : gameApps.includes(id) ? "games" : null;
+  for (const k of [id, folder]) {
+    for (const el of k ? document.querySelectorAll(`[data-home-icon="${k}"]`) : []) {
+      const r = rectOf(el);
+      if (r.w > 40 && r.x >= 0 && r.x + r.w <= window.innerWidth) return r;
+    }
+  }
+  return null;
+}
+function AppWindow({ id, origin, enter, depth, closing, landing, canPop, topX, onLeave, onGone, onPop, onCover, onSwitcher, onLanded }: WindowProps) {
   const [vw] = useState(() => window.innerWidth);
   const [vh] = useState(() => window.innerHeight);
-  const o = origin ?? { x: vw / 2 - 31, y: vh / 2 - 31, w: 62, h: 62 };
-  const s0 = o.w / vw;
-  const icx = o.x + o.w / 2 - vw / 2;
-  const icy = o.y + o.h / 2 - vh / 2;
+  // what it grows out of and goes back into: an icon, a widget or a card of the switcher
+  const centre: Origin = { x: vw / 2 - 31, y: vh / 2 - 31, w: 62, h: 62 };
+  const describe = (o: Origin) => {
+    const s = o.w / vw;
+    const kind = o.w < 100 && Math.abs(o.w - o.h) < 8 ? "icon" : o.h > o.w * 1.5 ? "card" : "widget";
+    // the part of the window that shows at that size, and how round its corners are there
+    return { kind, s, x: o.x + o.w / 2 - vw / 2, y: o.y + o.h / 2 - vh / 2, inset: Math.max(0, (vh - o.h / s) / 2), r: kind === "icon" ? vw * 0.225 : (kind === "card" ? 30 : 26) / s };
+  };
+  const home = useRef(describe(origin ?? centre));
+  const [kind, setKind] = useState(home.current.kind);
   const inset = Math.max(0, (vh - vw) / 2);
 
-  // p: 0 = the icon, 1 = full screen. lift: finger offset during the home gesture.
+  // p: 0 = the icon, 1 = full screen. lift, side: the finger's way during the home gesture. k: 1 = in its card.
   const p = useMotionValue(enter === "push" ? 1 : 0);
   const lift = useMotionValue(0);
+  const side = useMotionValue(0);
+  const k = useMotionValue(0);
+  const card = useRef({ x: 0, y: 0 });
   // the whole window's opacity: only moved when less motion is asked for (it fades instead of growing)
   const veil = useMotionValue(1);
-  const anim = useRef<AnimationPlaybackControls | null>(null);
-  const scale = useTransform(p, (v) => s0 + (1 - s0) * v);
-  const x = useTransform(p, (v) => icx * (1 - v));
-  const y = useTransform([p, lift], ([v, l]: number[]) => icy * (1 - v) + l * 0.45 * v);
-  const clipPath = useTransform(p, (v) => {
-    const t = inset * (1 - v);
-    const r = v >= 0.999 ? 0 : Math.max((vw * 0.225) * (1 - v), 40);
-    return `inset(${t}px 0px ${t}px 0px round ${r}px)`;
+  const anims = useRef<AnimationPlaybackControls[]>([]);
+  const halt = () => {
+    anims.current.forEach((a) => a.stop());
+    anims.current = [];
+  };
+  // Under the finger the whole screen becomes a card: it shrinks the more it is lifted, always a little less, and
+  // stays whole on the screen, with the finger on its lower edge at first and inside it higher up.
+  const size = (l: number) => 1 / (1 + (Math.max(0, -l) / vh) * 1.4);
+  const scale = useTransform([p, lift, k], ([v, l, c]: number[]) => {
+    const a = (home.current.s + (1 - home.current.s) * v) * size(l);
+    return a + (CARD - a) * c;
+  });
+  const x = useTransform([p, side, k], ([v, l, c]: number[]) => (home.current.x * (1 - v) + l * 0.6) * (1 - c) + card.current.x * c);
+  const y = useTransform([p, lift, k], ([v, l, c]: number[]) => (home.current.y * (1 - v) - (1 - size(l)) * vh * 0.38) * (1 - c) + card.current.y * c);
+  const clipPath = useTransform([p, lift, k], ([v, l, c]: number[]) => {
+    const t = home.current.inset * (1 - v);
+    const round = v >= 0.999 ? Math.min(1, -l / 24) * 44 : Math.max(home.current.r * (1 - v), 44);
+    return `inset(${t}px 0px ${t}px 0px round ${Math.max(0, round + (30 / CARD - round) * c)}px)`;
   });
   // the icon stays until the window is well on its way (the spring covers the first 40% in a few frames, so an
   // earlier fade showed a blank card growing), then dissolves into the app drawn under it
   const iconOpacity = useTransform(p, [0.2, 0.5], [1, 0]);
   // opaque while the window is still small: its glass bars (tab bar, player) need an opaque parent to frost,
   // and would otherwise snap to glass half-way through the move
-  const contentOpacity = useTransform(p, [0.04, 0.22], [0, 1]);
+  const contentOpacity = useTransform(p, (v) => (home.current.kind === "card" ? 1 : Math.min(1, Math.max(0, (v - 0.04) / 0.18))));
+  // out of a widget there is no icon to stand in for the first frames: the window itself dissolves over the widget
+  const whole = useTransform([p, veil], ([v, o]: number[]) => o * (home.current.kind === "widget" ? Math.min(1, v / 0.16) : 1));
 
-  const to = (target: number, velocity = 0) => {
-    anim.current?.stop();
+  const to = (target: number, v = 0) => {
+    halt();
     // on its way back to its icon the app no longer covers the home screen: the icons take taps again at once
-    onLeaving?.(target === 0);
-    if (target === 0) onCover?.(false);
+    if (target === 0) {
+      const s = takeShot(view.current);
+      if (s) lastShots.set(id, s);
+      onCover(false);
+      onLeave();
+      // home is the icon it can be seen going into; it is only looked up from a full screen, where a new address
+      // for it changes nothing in sight
+      if (p.get() > 0.98) {
+        const o = iconOf(id) ?? (home.current.kind === "card" ? null : origin) ?? centre;
+        home.current = describe(o);
+        setKind(home.current.kind);
+      }
+    }
     // asked for less motion: the app does not grow out of its icon or shrink back into it; it is simply there,
     // faded in (or out) where it stands
     if (reducedMotion()) {
       p.set(1);
       lift.set(0);
+      side.set(0);
       if (target === 1) {
         veil.set(0);
-        anim.current = animate(veil, 1, { duration: 0.2, ease: EASE_OUT, onComplete: () => onCover?.(true) });
-      } else anim.current = animate(veil, 0, { duration: 0.16, ease: EASE_OUT, onComplete: onClosed });
+        anims.current = [animate(veil, 1, { duration: 0.2, ease: EASE_OUT, onComplete: () => onCover(true) })];
+      } else anims.current = [animate(veil, 0, { duration: 0.16, ease: EASE_OUT, onComplete: onGone })];
       return;
     }
-    anim.current = animate(p, target, {
-      ...(target === 1 ? M.sheet : M.ui),
-      velocity,
-      onComplete: () => {
-        if (target === 0) onClosed();
-        else onCover?.(true);
-      },
-    });
-    animate(lift, 0, M.ui);
+    anims.current = [
+      animate(p, target, {
+        ...(target === 1 ? M.sheet : M.ui),
+        velocity: target === 0 ? Math.min(0, v) / (vh * 0.85) : 0,
+        onComplete: () => (target === 0 ? onGone() : onCover(true)),
+      }),
+      // the finger's speed goes on in the way it was going, and dies out as the window finds its place
+      animate(lift, 0, { ...M.ui, velocity: v }),
+      animate(side, 0, M.ui),
+    ];
+  };
+  // into its card in the switcher
+  const land = (v: number) => {
+    halt();
+    const s = takeShot(view.current);
+    if (s) lastShots.set(id, s);
+    flushSync(onSwitcher);
+    const el = document.querySelector(`[data-switcher-card="${id}"] [role=button]`);
+    const o = el ? rectOf(el) : { x: vw * 0.19, y: vh * 0.21, w: vw * CARD, h: vh * CARD };
+    card.current = { x: o.x + o.w / 2 - vw / 2, y: o.y + o.h / 2 - vh / 2 };
+    if (reducedMotion()) return onLanded();
+    anims.current = [animate(k, 1, { ...M.ui, onComplete: onLanded }), animate(lift, lift.get(), { ...M.ui, velocity: v })];
   };
 
   // the slide: the app in front moves on topX (shared with the one under it, which follows at a third of the pace);
-  // inside the app, a screen being swiped away moves on navX
+  // inside the app, a screen being swiped away moves on navX; an app swiped home moves on ownX
   const navX = useMotionValue(0);
+  const ownX = useMotionValue(0);
+  const frontX = useTransform([topX, ownX], ([a, b]: number[]) => a + b);
+  const edgeShade = useTransform(frontX, [0, 40], [0, 1]);
   const slide = useRef<AnimationPlaybackControls | null>(null);
   useEffect(() => {
     if (enter === "push" && !reducedMotion()) {
       topX.set(vw);
-      slide.current = animate(topX, 0, { ...M.ui, onComplete: () => onCover?.(true) });
+      slide.current = animate(topX, 0, { ...M.ui, onComplete: () => onCover(true) });
     } else if (enter === "push") {
       topX.set(0);
-      onCover?.(true);
+      onCover(true);
     } else {
       topX.set(0);
       to(1);
@@ -1139,20 +1273,38 @@ function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, o
     // open once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // asked for again while it was going home: it turns round where it is
+  const wasClosing = useRef(closing);
+  useEffect(() => {
+    if (wasClosing.current && !closing) {
+      animate(ownX, 0, M.ui);
+      to(1);
+    }
+    wasClosing.current = closing;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closing]);
   const under = useTransform(topX, (v) => (Math.min(v, vw) - vw) * 0.3);
   // the app under is only drawn while the one in front is moving off it
   const underShown = useTransform(topX, (v) => (v > 0.5 ? "visible" : "hidden"));
   const dim = useTransform(topX, [0, vw], [0.16, 0]);
   const top = depth === 0;
 
-  // the ways back inside this app, deepest last
-  const backs = useRef<(() => void)[]>([]);
+  // The ways back inside this app, deepest last, each with a picture of the screen it goes back to: taken as the tap
+  // that left it landed, and shown under the finger when that way is swiped.
+  const view = useRef<HTMLDivElement>(null);
+  const lastShot = useRef<Shot | null>(null);
+  const backs = useRef<{ fn: () => void; shot: Shot | null }[]>([]);
+  const [behind, setBehind] = useState<{ shot: Shot; over: boolean } | null>(null);
+  const behindX = useTransform(navX, (v) => (behind?.over ? 0 : (Math.min(v, vw) - vw) * 0.3));
+  const behindDim = useTransform(navX, [0, vw], [0.12, 0]);
   const registry = useMemo(
     () => ({
       add: (fn: () => void) => {
-        backs.current.push(fn);
+        const b = { fn, shot: lastShot.current };
+        lastShot.current = null;
+        backs.current.push(b);
         return () => {
-          backs.current = backs.current.filter((f) => f !== fn);
+          backs.current = backs.current.filter((f) => f !== b);
         };
       },
     }),
@@ -1161,9 +1313,7 @@ function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, o
   const pop = (velocity = 0) => {
     slide.current?.stop();
     slide.current = animate(topX, vw, {
-      type: "spring",
-      bounce: 0,
-      duration: 0.32,
+      ...M.push,
       velocity,
       // a frame later: the animation writes its last value after onComplete, which would undo the reset
       onComplete: () =>
@@ -1175,12 +1325,14 @@ function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, o
   };
   const mode = useRef<"nested" | "pop" | "close">("close");
   const base = useRef(0);
-  const mv = () => (mode.current === "nested" ? navX : topX);
+  const mv = () => (mode.current === "nested" ? navX : mode.current === "pop" ? topX : ownX);
   const edge = useEdgeSwipe({
     start: () => {
       slide.current?.stop();
-      mode.current = backs.current.length ? "nested" : canPop ? "pop" : "close";
-      if (mode.current === "close") onCover?.(false);
+      const last = backs.current[backs.current.length - 1];
+      mode.current = last ? "nested" : canPop ? "pop" : "close";
+      if (mode.current === "close") onCover(false);
+      if (last?.shot) setBehind({ shot: last.shot, over: false });
       base.current = mv().get();
     },
     move: (dx) => mv().set(Math.max(0, base.current + dx)),
@@ -1188,66 +1340,79 @@ function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, o
       const m = mv();
       const at = m.get();
       const go = v > 500 || (at > vw * 0.4 && v > -150);
+      const how = mode.current;
       if (!go) {
-        const close = mode.current === "close";
-        slide.current = animate(m, 0, { ...M.fling, velocity: v, onComplete: () => close && onCover?.(true) });
+        slide.current = animate(m, 0, {
+          ...M.ui,
+          velocity: v,
+          onComplete: () => {
+            if (how === "close") onCover(true);
+            if (how === "nested") setBehind(null);
+          },
+        });
         return;
       }
-      if (mode.current === "pop") return pop(v);
-      if (mode.current === "close") onLeaving?.(true);
+      if (how === "pop") return pop(v);
+      if (how === "close") {
+        const s = takeShot(view.current);
+        if (s) lastShots.set(id, s);
+        onLeave();
+      }
       slide.current = animate(m, vw, {
-        type: "spring",
-        bounce: 0,
-        duration: 0.32,
+        ...M.push,
         velocity: v,
         onComplete: () => {
-          if (mode.current === "close") return onClosed();
-          // (a frame later, for the same reason as pop)
+          if (how === "close") return onGone();
+          // the picture has arrived where the screen itself will be: it stays over it for the moment the screen
+          // takes to come back (a frame later, for the same reason as pop)
           requestAnimationFrame(() => {
-            // the screen under comes back in from a little to the left, as the one under a push does
             const back = backs.current[backs.current.length - 1];
+            flushSync(() => setBehind((b) => (b ? { ...b, over: true } : b)));
             instantly(
-              () => back?.(),
-              () => {
-                slide.current = animate(navX, 0, M.ui);
-              },
+              () => back?.fn(),
+              () => setBehind(null),
             );
-            navX.set(-vw * 0.3);
+            navX.set(0);
           });
         },
       });
     },
   });
 
-  // Home indicator: swipe up, the app follows the finger and shrinks toward its icon.
-  // ...and swipe up and hold: the app switcher, as on iOS (the finger rests a moment once the app has lifted)
-  const drag = useRef<{ y0: number; p0: number; hist: { y: number; t: number }[]; still?: number; hold?: boolean } | null>(null);
+  // Home indicator: swipe up, the app follows the finger as a card and, let go, shrinks into its icon; swipe up and
+  // rest a moment, and it settles into the app switcher. It can be caught again at any point.
+  const drag = useRef<{ x0: number; y0: number; l0: number; s0: number; hist: { x: number; y: number; t: number }[]; still?: number; hold?: boolean } | null>(null);
   const onDown = (e: React.PointerEvent) => {
     // one finger owns the gesture: a second touch does not restart it from somewhere else
-    if (drag.current) return;
-    anim.current?.stop();
-    onCover?.(false);
+    if (drag.current || k.get() > 0) return;
+    halt();
+    onCover(false);
     try {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     } catch {
       // a pointer that cannot be captured still drives the gesture while it stays on the strip
     }
-    drag.current = { y0: e.clientY, p0: p.get(), hist: [{ y: e.clientY, t: e.timeStamp }] };
+    drag.current = { x0: e.clientX, y0: e.clientY, l0: lift.get(), s0: side.get(), hist: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    const dy = Math.min(0, e.clientY - d.y0);
-    lift.set(dy);
-    p.set(Math.max(0.25, d.p0 + dy / (vh * 0.85)));
-    // lifted well clear and resting (under 0.15 px/ms) for a fifth of a second: it will let go into the switcher
+    const dy = Math.min(0, d.l0 + e.clientY - d.y0);
+    if (!reducedMotion()) {
+      lift.set(dy);
+      side.set(d.s0 + (e.clientX - d.x0) * Math.min(1, -dy / 60));
+    }
+    // lifted well clear and resting (under 0.15 px/ms) for a moment: it will let go into the switcher
     const last = d.hist[d.hist.length - 1];
-    const slow = Math.abs(e.clientY - last.y) / Math.max(1, e.timeStamp - last.t) < 0.15;
-    if (dy < -100 && slow) {
+    const slow = Math.hypot(e.clientX - last.x, e.clientY - last.y) / Math.max(1, e.timeStamp - last.t) < 0.15;
+    if (dy < -90 && slow) {
       d.still ??= e.timeStamp;
-      if (e.timeStamp - d.still > 180) d.hold = true;
-    } else d.still = undefined;
-    d.hist.push({ y: e.clientY, t: e.timeStamp });
+      if (e.timeStamp - d.still > 140) d.hold = true;
+    } else {
+      d.still = undefined;
+      d.hold = false;
+    }
+    d.hist.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
     if (d.hist.length > 5) d.hist.shift();
   };
   const onUp = (e: React.PointerEvent) => {
@@ -1256,15 +1421,14 @@ function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, o
     if (!d) return;
     const a = d.hist[0];
     const b = d.hist[d.hist.length - 1];
-    const v = b.t > a.t ? ((b.y - a.y) / (b.t - a.t)) * 1000 : 0; // px/s, negative = up
-    const dy = e.clientY - d.y0;
     // a finger that rests sends no moves: a pause before letting go counts as the hold too
-    const rested = e.timeStamp - b.t > 180 && dy < -100;
-    if ((d.hold || rested) && (rested || v > -550) && e.type !== "pointercancel") return onSwitcher?.();
-    if (dy < -90 || v < -550) {
-      to(0, v / (vh * 0.85));
-    }
-    else to(1);
+    const rested = e.timeStamp - b.t > 140;
+    const v = !rested && b.t > a.t ? ((b.y - a.y) / (b.t - a.t)) * 1000 : 0; // px/s, negative = up
+    const dy = d.l0 + e.clientY - d.y0;
+    if (e.type === "pointercancel") return to(1);
+    if (dy < -90 && (rested || (d.hold && v > -550))) return land(v);
+    if ((dy < -90 && v < 300) || v < -550) to(0, v);
+    else to(1, v);
   };
 
   const darkApp = id === "terminal" || id === "doom" || id === "blocks";
@@ -1273,23 +1437,34 @@ function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, o
   const ground = darkApp ? "bg-[#1C1D20] text-white" : grouped ? "bg-[#F2F2F7] text-ink" : "bg-white text-ink";
   return (
     <motion.div
-      className={`absolute inset-0 ${top ? "shadow-[-12px_0_32px_rgb(0_0_0/0.2)]" : ""}`}
-      style={{ x: top ? topX : depth === 1 ? under : 0, opacity: veil, zIndex: 60 - depth, visibility: depth > 1 || (!top && hidden) ? "hidden" : depth === 1 ? underShown : undefined }}
-      inert={!top}
+      className="absolute inset-0"
+      // over the switcher while it goes into one of its cards or comes out of one
+      style={{ x: top ? frontX : depth === 1 ? under : 0, opacity: whole, zIndex: closing ? 55 : landing || (kind === "card" && top) ? 75 : 60 - depth, visibility: depth > 1 ? "hidden" : depth === 1 ? underShown : undefined, pointerEvents: closing ? "none" : undefined }}
+      inert={!top || closing}
       data-phone-window={id}
       data-depth={depth}
     >
+    {/* the edge a pushed screen casts on the one under it */}
+    {top && <motion.div aria-hidden className="pointer-events-none absolute inset-y-0 -left-6 w-6 bg-[linear-gradient(270deg,rgb(0_0_0/0.16),transparent)]" style={{ opacity: edgeShade }} />}
     <motion.div className="phone-app absolute inset-0 will-change-transform" style={{ x, y, scale, clipPath }}>
       <div className={`absolute inset-0 ${ground}`} />
-      <motion.div style={{ opacity: contentOpacity, x: navX }} className="absolute inset-0">
+      {behind && (
+        <motion.div style={{ x: behindX }} className={`absolute inset-0 ${behind.over ? "z-[2]" : ""}`}>
+          <ShotView shot={behind.shot} />
+          {!behind.over && <motion.div aria-hidden className="absolute inset-0 bg-black" style={{ opacity: behindDim }} />}
+        </motion.div>
+      )}
+      <motion.div ref={view} style={{ opacity: contentOpacity, x: navX }} className="absolute inset-0" onClickCapture={() => !darkApp && (lastShot.current = takeShot(view.current))}>
         <PhoneBack.Provider value={registry}>
           <AppScroll id={id} ground={ground} dark={darkApp} onClose={() => to(0)} onBack={canPop ? () => pop() : undefined} />
         </PhoneBack.Provider>
       </motion.div>
       {/* the icon the app grows out of */}
-      <motion.div style={{ opacity: iconOpacity, top: inset, height: vw }} className="pointer-events-none absolute inset-x-0">
-        <IconFace id={id} />
-      </motion.div>
+      {kind === "icon" && (
+        <motion.div style={{ opacity: iconOpacity, top: inset, height: vw }} className="pointer-events-none absolute inset-x-0">
+          <IconFace id={id} />
+        </motion.div>
+      )}
       {/* home indicator */}
       <div
         onPointerDown={onDown}
@@ -1310,6 +1485,9 @@ function AppWindow({ id, origin, enter, depth, hidden, canPop, topX, onClosed, o
   );
 }
 
+type PhoneWin = { uid: number; id: AppId; origin: Origin | null; enter: "icon" | "push"; closing: boolean };
+const NOTHING = () => {};
+
 export default function PhoneOS() {
   useGlassScope();
   useEffect(warmOnApproach, []);
@@ -1323,6 +1501,32 @@ export default function PhoneOS() {
   const enter = useOS((s) => s.phoneEnter);
   const phoneBack = useOS((s) => s.phoneBack);
   const stack = useMemo(() => (phoneApp ? [...below, phoneApp] : []), [below, phoneApp]);
+  // The windows on screen: the stack, and under it any app still on its way home. One keeps its window for as long as
+  // it is there, so opening another app meanwhile cuts nothing short, and opening the same one turns it round.
+  const uid = useRef(0);
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  const windows = useRef<PhoneWin[]>([]);
+  {
+    const going = windows.current.filter((w) => w.closing);
+    const open = windows.current.filter((w) => !w.closing);
+    const next = stack.map((id, i): PhoneWin => {
+      if (open[i]?.id === id) return open[i];
+      const back = stack.length === 1 ? going.findIndex((w) => w.id === id) : -1;
+      if (back >= 0) return { ...going.splice(back, 1)[0], closing: false };
+      return { uid: ++uid.current, id, origin, enter: i === stack.length - 1 ? enter : "icon", closing: false };
+    });
+    windows.current = [...going, ...next];
+  }
+  const leave = (u: number) => {
+    windows.current = windows.current.map((w) => (w.uid === u ? { ...w, closing: true } : w));
+    openPhoneApp(null);
+  };
+  const gone = (u: number) => {
+    windows.current = windows.current.filter((w) => w.uid !== u);
+    again();
+  };
+  // the app settling into its card in the switcher
+  const [landing, setLanding] = useState<AppId | null>(null);
   const topX = useMotionValue(0);
   const [covered, setCovered] = useState(false);
   useEffect(() => {
@@ -1336,9 +1540,6 @@ export default function PhoneOS() {
   useEffect(() => {
     if (up) setPeek(false);
   }, [up]);
-  // an app that is closing has let go of the home screen
-  const [leaving, setLeaving] = useState(false);
-  useEffect(() => setLeaving(false), [phoneApp]);
   // A real phone already has a status bar and an island of its own: ours would sit under them, everything twice.
   // There (a touch screen; the desktop's phone preview is a mouse) the clock, signal and battery are left out,
   // the island is only a pill for live activity, and every screen starts just under the real bar.
@@ -1376,7 +1577,7 @@ export default function PhoneOS() {
             key="home"
             className="absolute inset-0"
             // under an open app the home screen is out of reach: nothing on it takes focus or a tap
-            inert={!!phoneApp && !leaving}
+            inert={!!phoneApp}
             // transform only: the widgets and the Dock are glass, and glass inside a fading parent goes flat. The
             // lock screen is over it while it settles, and comes back over it at once when the phone locks.
             initial={{ scale: reducedMotion() ? 1 : 1.08 }}
@@ -1406,30 +1607,34 @@ export default function PhoneOS() {
         )}
       </AnimatePresence>
       {up &&
-        stack.map((id, i) => {
-          const depth = stack.length - 1 - i;
-          return (
-            <AppWindow
-              key={`${id}:${i}`}
-              id={id}
-              origin={origin}
-              enter={depth === 0 ? enter : "icon"}
-              depth={depth}
-              hidden={leaving}
-              canPop={i > 0}
-              topX={topX}
-              onClosed={() => openPhoneApp(null)}
-              onPop={phoneBack}
-              onLeaving={setLeaving}
-              onCover={depth === 0 ? setCovered : undefined}
-              onSwitcher={() => {
+        windows.current.map((w, i, all) => (
+          <AppWindow
+            key={w.uid}
+            id={w.id}
+            origin={w.origin}
+            enter={w.enter}
+            depth={w.closing ? 0 : all.length - 1 - i}
+            closing={w.closing}
+            landing={!w.closing && landing === w.id}
+            canPop={!w.closing && i > 0 && !all[i - 1].closing}
+            topX={topX}
+            onLeave={() => leave(w.uid)}
+            onGone={() => gone(w.uid)}
+            onPop={phoneBack}
+            onCover={i === all.length - 1 ? setCovered : NOTHING}
+            onSwitcher={() => {
+              setLanding(w.id);
+              useOS.getState().setPhoneSwitcher(true);
+            }}
+            onLanded={() =>
+              flushSync(() => {
                 openPhoneApp(null);
-                useOS.getState().setPhoneSwitcher(true);
-              }}
-            />
-          );
-        })}
-      <AnimatePresence>{up && switcher && <Switcher key="switcher" onOpen={(id, o) => openPhoneApp(id, o)} />}</AnimatePresence>
+                setLanding(null);
+              })
+            }
+          />
+        ))}
+      <AnimatePresence>{up && switcher && <Switcher key="switcher" landing={landing} onOpen={(id, o) => openPhoneApp(id, o)} />}</AnimatePresence>
       <AnimatePresence>{power && <PowerSheet key="power" onClose={() => setPower(false)} />}</AnimatePresence>
       <PowerOverlay />
     </div>

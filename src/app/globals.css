@@ -389,6 +389,17 @@ input:focus-visible {
   }
 }
 
+/* a picture of a screen (phoneShots.tsx): nothing in it moves, so its glass is a plain tint */
+.phone-shot * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+.phone-shot .ios-bar { background: rgb(249 249 251 / 0.96); }
+.phone-shot .ios-bar-dark,
+.dark .phone-shot .ios-bar { background: rgb(28 29 32 / 0.96); }
+
 /* iOS nav bar material: the strip under the status bar and the Dynamic Island once content scrolls under it */
 .ios-bar {
   --g-fill: rgb(249 249 251 / 0.78);
