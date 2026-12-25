@@ -86,6 +86,7 @@ float kingR(float y){ return kingR0(y / ${KS.toFixed(1)}) * ${KS.toFixed(1)}; }`
 // whose lines go out before they could shimmer. The deck is paved in rings and spokes inlaid with gilt.
 const STONE_GLSL = /* glsl */ `
 float gLamp;
+float gBare = 0.0; // (1: undressed stone, no courses and no windows)
 float st3(vec2 p){ return vnoise(p) * 0.55 + vnoise(p * 2.1 + 7.0) * 0.3 + vnoise(p * 4.3 + 13.0) * 0.15; }
 vec3 stoneAlb(vec3 P, vec3 n, vec3 base){
   vec3 w = pow(abs(n), vec3(5.0)); w /= (w.x + w.y + w.z);
@@ -111,7 +112,7 @@ vec3 stoneAlb(vec3 P, vec3 n, vec3 base){
     float cy = P.y / ch; float row = floor(cy);
     float bx = along / (ch * 2.2) + row * 0.5; float bi = floor(bx);
     float aa = max(fwidth(cy), fwidth(bx)) * 1.2;
-    float fade = (1.0 - smoothstep(0.12, 0.4, aa)) * k;
+    float fade = (1.0 - smoothstep(0.12, 0.4, aa)) * k * (1.0 - gBare);
     if (fade <= 0.0) continue;
     float lineY = smoothstep(0.035 + aa, 0.0, min(fract(cy), 1.0 - fract(cy)));
     float lineX = smoothstep(0.03 + aa, 0.0, min(fract(bx), 1.0 - fract(bx)));
@@ -244,9 +245,10 @@ function makeKingMaterial() {
         inner *= 0.86 + hatch * 0.3;
         // (and close to, the same strokes again at the size of a hand's: metres, not his own great unit)
         inner *= 1.0 + (vnoise(vec2(arc, y * 0.08) * ${(KS * 0.2).toFixed(3)}) - 0.5) * 0.5 * (1.0 - smoothstep(200.0, 1000.0, length(vWorld - cameraPosition)));
-        // (his face is a relief: its courses are laid as in the flat wall it was cut from, and do not run round its forms)
+        // (his face is a relief cut from one stone: no courses in it, only the long level clouds the painting lays over his dark height)
         float onFace = step(0.0, L.z) * step(173.0, y) * step(y, 217.0) * (1.0 - smoothstep(30.0, 33.0, abs(atan(L.x, L.z)) * 41.0));
         bool cut = onFace > 0.5;
+        gBare = onFace;
         vec3 dark = stoneAlb(cut ? vec3(atan(L.x, L.z) * 41.0, y, 41.0) : L, cut ? vec3(0.0, 0.0, 1.0) : n, vec3(0.052, 0.049, 0.036));
         // the deck: flagged in rings and spokes, a thread of gilt between
         float onDeck = smoothstep(0.88, 0.97, n.y) * step(234.0, y);
@@ -261,10 +263,17 @@ function makeKingMaterial() {
         dark = mix(dark, deck, onDeck);
         vec3 alb = mix(dark, inner, m * (1.0 - onDeck));
         // (his face is bare stone: the hollows of it hold shadow, its edges the light, and under each closed lid runs one
-        // thin line of lamps, the windows of a gallery)
+        // thin line of light, as from under a door)
         gLamp *= 1.0 - onFace;
         float slit = 0.0;
         if (onFace > 0.0) {
+          vec2 lv = vec2(atan(L.x, L.z) * 41.0, y);
+          float drift = vnoise(vec2(lv.x * 0.05, lv.y * 0.2) + 21.0) * 0.6 + vnoise(vec2(lv.x * 0.13, lv.y * 0.55) + 4.0) * 0.4;
+          vec3 cloud = mix(vec3(0.034, 0.042, 0.046), vec3(0.074, 0.08, 0.06), smoothstep(0.34, 0.62, drift));
+          cloud = mix(cloud, vec3(0.115, 0.084, 0.076), 0.7 * smoothstep(0.56, 0.7, vnoise(vec2(lv.x * 0.07 + 3.0, lv.y * 0.15 + 40.0))));
+          // (the drag of the chalk, level, a few metres wide)
+          float drag = vnoise(vec2(lv.x * 0.3, lv.y * 3.1)) * 0.6 + vnoise(vec2(lv.x * 1.1, lv.y * 9.0) + 6.0) * 0.4;
+          alb = mix(alb, cloud, 0.85 * onFace) * (1.0 + (drag - 0.5) * 0.24 * onFace);
           vec2 fq = vec2(abs(atan(L.x, L.z)) * 41.0, y);
           vec2 e = (fq - vec2(12.6, 203.6)) / vec2(11.0, 3.4);
           float sh = 0.62 * (1.0 - smoothstep(0.3, 1.2, length(e)));
@@ -278,9 +287,9 @@ function makeKingMaterial() {
           float lid = 1.0 - smoothstep(6.6, 7.6, abs(fq.x - 12.8));
           sh = max(sh, 0.85 * (1.0 - smoothstep(0.15, 0.62, abs(y - yl))) * lid);
           float fw = max(fwidth(y), 0.02);
-          slit = (1.0 - smoothstep(0.13, 0.13 + fw, abs(y - yl + 0.05))) * lid * mix(smoothstep(0.3, 0.36, abs(fract(fq.x * 1.7) - 0.5) + 0.12), 0.75, smoothstep(0.1, 0.4, fwidth(fq.x)));
+          slit = ((1.0 - smoothstep(0.07, 0.07 + fw, abs(y - yl + 0.05))) * 0.62 + 0.13 * exp(-abs(y - yl + 0.05) * 1.6)) * (1.0 - smoothstep(4.2, 7.6, abs(fq.x - 12.8)));
           alb *= 1.0 - sh * onFace;
-          alb *= 1.0 + 0.9 * onFace;
+          alb *= 1.0 + 0.4 * onFace;
         }
         // the foot of him stands in the shade of the water and of his own sphere
         float ao = mix(0.5, 1.0, smoothstep(30.0, 130.0, y));
@@ -593,7 +602,7 @@ function islesGeometry() {
 const faceR = (y: number) => (y < 116 ? 52 : y < 172 ? kingRad(y) + 0.4 : y < 216 ? 43.1 : 56);
 
 // His face. The painting gives him none, only a crown and a dark height, so this is no portrait: it is a relief in the
-// stone of his neck, laid in the same courses, as the towers of the East have theirs: a broad calm face with its eyes
+// stone of his neck, as the towers of the East have theirs: a broad calm face with its eyes
 // closed. How far the stone stands out of the wall at a place (u across from the middle, u up from the water).
 const bump = (a: number, b: number, p = 1) => Math.exp(-Math.pow(a * a + b * b, p));
 const ramp = (a: number, b: number, v: number) => {
