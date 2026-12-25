@@ -8,8 +8,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { allApps, apps, gallery, mainWork, owner, places, projects, type AppId, type UserId } from "@/content";
-import { frontApp, isUp, useOS, useWallpaper } from "@/store";
-import { AppIcon, LiveWallpaper, warmOnApproach } from "./Apps";
+import { Wallpaper } from "./Wallpaper";
+import { frontApp, isUp, useOS, usePicture } from "@/store";
+import { AppIcon, warmOnApproach } from "./Apps";
 import { DesktopIcons } from "./DesktopIcons";
 import { Dock } from "./Dock";
 import { MenuBar } from "./MenuBar";
@@ -206,7 +207,7 @@ function Spotlight() {
 // desktop opens with, and can be closed for the visit.
 function Welcome() {
   const open = useOS((s) => s.open);
-  const dark = useWallpaper().dark;
+  const dark = usePicture().dark;
   const [gone, setGone] = useState(false);
   return (
     // z-[1]: over the desktop icons' full-screen selection layer (which took its clicks), under every window
@@ -311,7 +312,6 @@ export default function Desktop(_: { user?: UserId }) {
   const windows = useOS((s) => s.windows);
   const front = useOS(frontApp);
   const area = useRef<HTMLDivElement>(null);
-  const wp = useWallpaper();
   const slots = useSlots(area);
 
   useEffect(warmOnApproach, []);
@@ -354,8 +354,8 @@ export default function Desktop(_: { user?: UserId }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className="wp-photo absolute inset-0 select-none overflow-hidden" style={wp.src.startsWith("live:") ? undefined : { backgroundImage: `url(${wp.src})` }}>
-      {wp.src.startsWith("live:") && <LiveWallpaper />}
+    <div className="absolute inset-0 select-none overflow-hidden">
+      <Wallpaper />
       <MenuBar />
       {/* isolate: windows stack among themselves, always under the menu bar and the dock */}
       <div ref={area} id="os-window-layer" className="absolute inset-x-0 bottom-0 top-[24px] isolate">

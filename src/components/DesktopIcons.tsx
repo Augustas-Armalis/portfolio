@@ -9,7 +9,7 @@ import { AppWindow, Eye, LayoutGrid, Wallpaper as WallpaperSym } from "lucide-re
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { type DeskItem } from "@/content";
-import { frontApp, isUp, useOS, useWallpaper } from "@/store";
+import { frontApp, isUp, useOS, usePicture } from "@/store";
 import { useContextMenu, type MenuAction } from "./Menu";
 import { dockBox } from "./origin";
 import { DeskArt, Resume, useDeskItems } from "./shell";
@@ -36,7 +36,7 @@ function freeCell(want: Cell, taken: Set<string>, max: Cell): Cell {
 export function DesktopIcons({ area }: { area: RefObject<HTMLDivElement | null> }) {
   const trash = useOS((s) => s.trash);
   const deleted = useOS((s) => s.deleted);
-  const dark = useWallpaper().dark;
+  const dark = usePicture().dark;
   const all = useDeskItems();
   const items = useMemo(() => all.filter((it) => !trash.includes(it.id) && !deleted.includes(it.id)), [all, trash, deleted]);
   const layer = useRef<HTMLDivElement>(null);

@@ -5,7 +5,7 @@ import { MarkDeep, SystemBootMark } from "./Mark";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { mainWork, owner, timeline } from "@/content";
-import { isUp, useOS, useWallpaper } from "@/store";
+import { isUp, useOS, usePicture } from "@/store";
 import Desktop from "./Desktop";
 import { warmFirstWindow } from "./Apps";
 import { Monogram, PowerOverlay } from "./shell";
@@ -104,8 +104,7 @@ export function LockFace({ mode, onEnter, onShutDown, locked }: { mode: FaceMode
 // Starting up, it wakes like a display: up out of black, settling from a slight zoom. Locking a running desktop,
 // it only comes over the windows (opacity and transform, nothing else).
 export function LockBackdrop({ wake }: { wake: boolean }) {
-  const wp = useWallpaper();
-  const src = wp.src.startsWith("live:") ? "/wallpapers/art-bernd-dittrich.webp" : wp.src;
+  const { src } = usePicture();
   const reduce = reducedMotion();
   return (
     <div className={`absolute inset-0 overflow-hidden ${wake ? "bg-black" : ""}`} aria-hidden>

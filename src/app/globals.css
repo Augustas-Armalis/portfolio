@@ -982,7 +982,9 @@ a.list-row:active {
 .wp-photo {
   position: absolute;
 }
-.dark .wp-photo::before {
+/* (over a loop, not under it: Wallpaper.tsx) */
+.dark .wp-photo:not(.wp-moving)::before,
+.dark .wp-moving::after {
   content: "";
   position: absolute;
   inset: 0;

@@ -8,7 +8,7 @@ import { AnimatePresence, animate, motion, motionValue, useAnimationControls, ty
 import { AppWindow, Minus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apps, deskSharedApps, dockApps, type AppId } from "@/content";
-import { frontApp, useOS, useWallpaper } from "@/store";
+import { frontApp, useOS, usePicture } from "@/store";
 import { AppIcon } from "./Apps";
 import { TrashArt } from "./icons";
 import { useContextMenu, type MenuAction } from "./Menu";
@@ -27,7 +27,7 @@ type Slot = { el: HTMLDivElement; btn: HTMLElement | null; left: number; w: numb
 export function Dock() {
   const windows = useOS((s) => s.windows);
   const front = useOS(frontApp);
-  const dark = useWallpaper().dark;
+  const dark = usePicture().dark;
   // the resident apps can be dragged into a new order, like the real Dock
   const [order, setOrder] = useState<AppId[]>(dockApps);
   const orderNow = useRef(order);

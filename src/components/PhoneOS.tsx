@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { apps, dockApps, gallery, gameApps, mainWork, playableTracks, projectApps, projectGroups, projects, sharedApps, shots, timeline, tracks, type AppId } from "@/content";
 import { flightMusicPrime } from "@/lib/flightMusic";
 import { handoff } from "@/lib/handoff";
-import { isUp, useOS, useWallpaper } from "@/store";
+import { isUp, useOS, usePicture } from "@/store";
 import { AppIcon, AppView, LiveWallpaper, player, usePlayer, warmOnApproach } from "./Apps";
 import { Bars, PowerOverlay } from "./shell";
 import { IconFace } from "./icons";
@@ -172,7 +172,7 @@ function Lock({ onPower, lift, onPeek }: { onPower: () => void; lift: MotionValu
   const hold = useRef<number | undefined>(undefined);
   const held = useRef(false);
   const seamless = useOS((s) => s.seamless);
-  const wp = useWallpaper();
+  const wp = usePicture();
   const time = useClock(false);
   const date = useDate();
   // the same picture as the home screen, sharp, with the clock in white over it (the home screen appears behind
@@ -180,7 +180,7 @@ function Lock({ onPower, lift, onPeek }: { onPower: () => void; lift: MotionValu
   return (
     <div
       className="wp-photo absolute inset-0 flex touch-none flex-col items-center bg-black text-white"
-      style={wp.src.startsWith("live:") ? undefined : { backgroundImage: `url(${wp.src})` }}
+      style={wp.live ? undefined : { backgroundImage: `url(${wp.src})` }}
       onPointerDown={(e) => {
         held.current = false;
         hold.current = window.setTimeout(() => {
@@ -227,7 +227,7 @@ function Lock({ onPower, lift, onPeek }: { onPower: () => void; lift: MotionValu
       onClick={() => !held.current && login()}
       data-lock=""
     >
-      {wp.src.startsWith("live:") && <LiveWallpaper />}
+      {wp.live && <LiveWallpaper />}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/0.3),rgb(0_0_0/0.08)_38%,rgb(0_0_0/0.12)_62%,rgb(0_0_0/0.42))]" />
       <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -644,7 +644,7 @@ const HOME_APPS: AppId[] = [...dockApps, "taste"];
 const PAGES = 2;
 const GRID = "grid grid-cols-[repeat(4,60px)] justify-between";
 function Home({ onOpen, onFly }: { onOpen: Open; onFly: () => void }) {
-  const wp = useWallpaper();
+  const wp = usePicture();
   const dark = wp.dark;
   const dock: AppId[] = [...sharedApps, "about"];
   const [w, setW] = useState(() => (typeof window === "undefined" ? 390 : window.innerWidth));
@@ -728,8 +728,8 @@ function Home({ onOpen, onFly }: { onOpen: Open; onFly: () => void }) {
   const openFromFolder: Open = (id, o) => onOpen(id, o);
   const pageCls = "flex h-full shrink-0 flex-col gap-[14px] px-[27px] pt-[calc(var(--phone-top)+10px)]";
   return (
-    <div className="wp-photo absolute inset-0 flex touch-none flex-col overflow-hidden" style={wp.src.startsWith("live:") ? undefined : { backgroundImage: `url(${wp.src})` }}>
-      {wp.src.startsWith("live:") && <LiveWallpaper />}
+    <div className="wp-photo absolute inset-0 flex touch-none flex-col overflow-hidden" style={wp.live ? undefined : { backgroundImage: `url(${wp.src})` }}>
+      {wp.live && <LiveWallpaper />}
       {/* labels are white, as on iOS: a light picture is toned down so they still read */}
       <div aria-hidden className={`pointer-events-none absolute inset-0 ${dark ? "bg-[linear-gradient(180deg,rgb(0_0_0/0.18),transparent_22%,transparent_70%,rgb(0_0_0/0.22))]" : "bg-black/25"}`} />
       <motion.div

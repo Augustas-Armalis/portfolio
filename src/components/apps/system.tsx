@@ -6,10 +6,10 @@ import { motion } from "motion/react";
 import { ArrowUpRight, Check, Gauge, Info, Power, Send, Trash2, Undo2, UserRound, Wallpaper, Contrast } from "lucide-react";
 import { Sym } from "../symbols";
 import { useEffect, useRef, useState } from "react";
-import { about, apps, CONTACTS, allApps, owner, projectApps, projects, timeline, wallpapers, webstern, type AppId } from "@/content";
-import MusicShader from "../scene/MusicShader";
+import { about, apps, CONTACTS, allApps, owner, projectApps, projects, timeline, webstern, type AppId } from "@/content";
 import { DeskArt, Monogram, useDeskItems } from "../shell";
-import { useOS, useWallpaperIndex } from "@/store";
+import { useOS, usePicture } from "@/store";
+import { photoPictures, thumbOf, worldPictures, type Picture } from "@/wallpapers";
 import { FPS_CHOICES, FPS_LABELS, PRESET_LABELS, QUALITY_LABELS, RES_CHOICES, RES_LABELS, setFrameCap, setQualityChoice, setQualityLevel, setResolution, useQuality, useQualityChoice, useQualitySettings, type Preset, type QualityChoice, type Res } from "@/lib/quality";
 import { Btn, Button, IconTile, List, ListRow, M, reducedMotion, SectionHeader, Squircle, sfx, SplitView, Switch, Toolbar, useChrome } from "../ui";
 import { useContextMenu } from "../Menu";
@@ -78,7 +78,7 @@ export function About() {
   };
   return (
     // laid out like About This Mac: the machine (here, the person), its name, a short spec sheet, two buttons, the fine print
-    <div data-drag className={`flex h-full flex-col items-center overflow-auto bg-[var(--bg)] px-6 text-center ${compact ? "pb-14 pt-2" : "pb-5 pt-11"}`}>
+    <div data-drag className={`flex flex-col items-center bg-[var(--bg)] px-6 text-center ${compact ? "pb-14 pt-2" : "h-full overflow-auto pb-5 pt-11"}`}>
       <Monogram size={96} />
       <h2 className={`mt-5 text-ink ${compact ? "t-large" : "m-large"}`}>{owner.name}</h2>
       <p className={`mt-1 text-ink-2 ${compact ? "t-sub" : "m-body"}`}>{owner.role}</p>
@@ -476,17 +476,18 @@ export function Game() {
       </Toolbar>
       <div className="relative m-3 flex-1 overflow-hidden rounded-[16px] bg-[#F7F7F9] ring-1 ring-black/[0.05]">
         {running ? (
-          <motion.button
-            type="button"
-            aria-label="Catch the dot"
-            onPointerDown={() => {
-              setScore((s) => s + 1);
-              move();
-            }}
-            animate={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-            transition={M.pop}
-            className="absolute h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink shadow-[0_6px_16px_-6px_rgb(0_0_0/0.5)]"
-          />
+          // a sheet the size of the field carries the dot, so moving it is a transform and not a layout
+          <motion.div initial={false} animate={{ x: `${pos.x}%`, y: `${pos.y}%` }} transition={M.pop} className="pointer-events-none absolute inset-0">
+            <button
+              type="button"
+              aria-label="Catch the dot"
+              onPointerDown={() => {
+                setScore((s) => s + 1);
+                move();
+              }}
+              className="pointer-events-auto absolute -left-[18px] -top-[18px] h-9 w-9 rounded-full bg-ink shadow-[0_6px_16px_-6px_rgb(0_0_0/0.5)]"
+            />
+          </motion.div>
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
             <div className="text-[14px] font-semibold text-ink">{score ? `You caught ${score}` : "Catch the dot"}</div>
@@ -609,24 +610,63 @@ function SoundPane({ compact }: { compact: boolean }) {
   );
 }
 
-// whether this browser will give a WebGL context at all (asked once): the live wallpaper's preview is a shader
-let webgl: boolean | null = null;
-function canWebGL() {
-  if (webgl !== null) return webgl;
-  try {
-    const c = document.createElement("canvas");
-    webgl = !!(c.getContext("webgl2") ?? c.getContext("webgl"));
-  } catch {
-    webgl = false;
-  }
-  return webgl;
+// The wallpaper picker: the site's own worlds first, then the photographs. Small stills, all of them; what a picture
+// does when it moves is seen on the desktop behind this window, the moment it is chosen.
+function WallpaperPane({ compact }: { compact: boolean }) {
+  const mobile = !!useOS((s) => s.isMobile);
+  const chosen = usePicture();
+  const moves = useOS((s) => s.wallpaperMoves);
+  const calm = useOS((s) => s.reduceEffects) || reducedMotion();
+  const { setWallpaper, setWallpaperMoves } = useOS.getState();
+  const grid = (list: Picture[]) => (
+    <List mac={!compact} className="p-3">
+      <div className={`grid gap-3 ${compact ? "grid-cols-3" : "grid-cols-2 @md:grid-cols-3 @xl:grid-cols-4"}`}>
+        {list.map((p) => {
+          const on = chosen.id === p.id;
+          return (
+            <button type="button" key={p.id} onClick={() => setWallpaper(p.id)} aria-pressed={on} className="press min-w-0 text-left">
+              <Squircle
+                radius={12}
+                className={`relative block overflow-hidden bg-[var(--fill-2)] ${compact ? "aspect-[9/16]" : "aspect-[16/10]"} ${on ? "ring-[3px] ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-elevated)]" : "shadow-[var(--shadow-1)]"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={thumbOf(p, mobile)} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
+              </Squircle>
+              <span className={`mt-1.5 block truncate text-ink ${compact ? "t-foot" : "m-body"}`}>{p.name}</span>
+              <span className={`block truncate text-ink-3 ${compact ? "t-cap" : "m-sub"}`}>{p.by}</span>
+            </button>
+          );
+        })}
+      </div>
+    </List>
+  );
+  const can = !!chosen.loopSrc;
+  return (
+    <div className="space-y-6">
+      <List mac={!compact}>
+        <ListRow
+          mac={!compact}
+          title="Moving wallpaper"
+          sub={calm ? "Off while motion is reduced" : can ? `${chosen.name} moves slowly behind your ${mobile ? "icons" : "windows"}` : chosen.live ? "Live always follows the music" : `${chosen.name} is a still picture`}
+          detail={<Switch on={moves && !calm} onChange={setWallpaperMoves} label="Moving wallpaper" />}
+        />
+      </List>
+      <div>
+        <SectionHeader mac={!compact}>Worlds</SectionHeader>
+        {grid(worldPictures)}
+      </div>
+      <div>
+        <SectionHeader mac={!compact}>Photographs</SectionHeader>
+        {grid(photoPictures)}
+      </div>
+    </div>
+  );
 }
 
 export function SettingsApp() {
-  const wallpaper = useWallpaperIndex();
   const appearance = useOS((s) => s.appearance);
   const reduceEffects = useOS((s) => s.reduceEffects);
-  const { setWallpaper, setAppearance, setReduceEffects, shutdown } = useOS.getState();
+  const { setAppearance, setReduceEffects, shutdown } = useOS.getState();
   const { compact } = useChrome();
   const sel = useOS((s) => s.settingsPane);
   const setSel = useOS((s) => s.setSettingsPane);
@@ -691,35 +731,7 @@ export function SettingsApp() {
         </List>
       </div>
     ) : sel === "wallpaper" ? (
-      <div>
-        <SectionHeader mac={!compact}>{compact ? "Wallpaper" : "Desktop picture"}</SectionHeader>
-        <List mac={!compact} className="p-3">
-          <div className="grid grid-cols-2 gap-3 @md:grid-cols-3 @xl:grid-cols-4">
-            {wallpapers.map((w, i) => {
-              const on = wallpaper === i;
-              const live = w.src.startsWith("live:");
-              return (
-                <button type="button" key={w.src} onClick={() => setWallpaper(i)} aria-pressed={on} className="press text-left">
-                  <Squircle
-                    radius={12}
-                    className={`relative block aspect-[16/10] overflow-hidden bg-cover bg-center ${on ? "ring-[3px] ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-elevated)]" : "shadow-[var(--shadow-1)]"} ${live ? "bg-[radial-gradient(120%_100%_at_28%_18%,#2c4a8c_0%,#14204a_42%,#070b16_100%)]" : ""}`}
-                    style={live ? undefined : { backgroundImage: `url(${w.src})` }}
-                  >
-                    {/* the shader itself where the browser can draw it; the night gradient under it is the still */}
-                    {live && canWebGL() && (
-                      <span className="absolute inset-0">
-                        <MusicShader intensity={0.6} palette="night" />
-                      </span>
-                    )}
-                  </Squircle>
-                  <span className="m-body mt-1.5 block truncate text-ink">{live ? "Live" : (w.name ?? w.by)}</span>
-                  <span className="m-sub block truncate text-ink-3">{live ? "Follows the music" : w.by}</span>
-                </button>
-              );
-            })}
-          </div>
-        </List>
-      </div>
+      <WallpaperPane compact={compact} />
     ) : sel === "sound" ? (
       <SoundPane compact={compact} />
     ) : (

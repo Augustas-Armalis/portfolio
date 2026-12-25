@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { wallpapers, type AppId, type UserId } from "@/content";
+import type { AppId, UserId } from "@/content";
+import { pictureOf } from "@/wallpapers";
 
 // "room": the 3D desk. "login": the OS is on the display, either its lock screen or its desktop (isUp says which).
 // The OS never sets "os": going from the lock screen to the desktop is the OS's own move, on one screen, so nothing
@@ -52,8 +53,11 @@ type OS = {
   entry: "lock" | "boot";
   // Shut Down returns to the 3D intro with the screen off (read by the intro)
   introOff: boolean;
-  // chosen desktop picture (index into wallpapers); -1 until one is chosen, which means the default for the device
-  wallpaper: number;
+  // the chosen wallpaper (an id from wallpapers.ts), null until one is chosen: then it is the default for the device
+  wallpaper: string | null;
+  // whether a wallpaper that can move does
+  wallpaperMoves: boolean;
+  setWallpaperMoves: (on: boolean) => void;
   // Light, Dark or Auto (follows the system)
   appearance: "light" | "dark" | "auto";
   setAppearance: (a: "light" | "dark" | "auto") => void;
@@ -107,13 +111,15 @@ type OS = {
   // a page to show in the Browser (desktop); a phone opens it in a new tab instead
   browserUrl: { url: string; t: number } | null;
   openUrl: (url: string) => void;
-  setWallpaper: (i: number) => void;
+  setWallpaper: (id: string) => void;
 };
 
-// The pictures a new visitor gets. The Mac's is the one the 3D display shows on its lock face (scene/lock.ts), so
-// the push-in, the lock screen and the desktop are one picture; the phone's is calmer still, for the icon labels.
-const MAC_WALLPAPER = Math.max(0, wallpapers.findIndex((w) => w.src.includes("foggy-sunrise")));
-const PHONE_WALLPAPER = Math.max(0, wallpapers.findIndex((w) => w.src.includes("golden-peaks")));
+// a choice that is still there on the next visit
+const keep = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+};
 
 // the desktop opens already in use: his music is up
 const firstWindows = (): Win[] => [{ id: "records", z: 11, min: false, max: false }];
@@ -149,20 +155,21 @@ export const useOS = create<OS>((set, get) => ({
   locked: false,
   entry: "boot",
   introOff: false,
-  wallpaper: -1,
+  wallpaper: null,
+  wallpaperMoves: true,
+  setWallpaperMoves: (on) => {
+    set({ wallpaperMoves: on });
+    keep("aos.wallpaper.moves", on ? "1" : "0");
+  },
   appearance: "light",
   setAppearance: (a) => {
     set({ appearance: a });
-    try {
-      localStorage.setItem("aos.appearance", a);
-    } catch {}
+    keep("aos.appearance", a);
   },
   reduceEffects: false,
   setReduceEffects: (on) => {
     set({ reduceEffects: on });
-    try {
-      localStorage.setItem("aos.reduce", on ? "1" : "0");
-    } catch {}
+    keep("aos.reduce", on ? "1" : "0");
   },
   activity: null,
   setActivity: (a) => set({ activity: a ? { ...a, t: Date.now() } : null }),
@@ -273,7 +280,10 @@ export const useOS = create<OS>((set, get) => ({
     set({ browserUrl: { url, t: Date.now() } });
     get().open("browser");
   },
-  setWallpaper: (i) => set({ wallpaper: i }),
+  setWallpaper: (id) => {
+    set({ wallpaper: id });
+    keep("aos.wallpaper", id);
+  },
 }));
 
 // The session is up: signed in and not locked (the desktop on a Mac, the home screen on a phone).
@@ -291,18 +301,11 @@ export function frontApp(s: { windows: Win[]; topZ: number; desk: boolean }): Ap
   return s.windows.find((w) => !w.min && w.z === s.topZ)?.id ?? null;
 }
 
-// The picture in use. Until one is chosen the Mac gets the first and the phone a calmer one: icon labels and
-// the lock screen clock have to read over it.
-export function useWallpaperIndex() {
-  const i = useOS((s) => s.wallpaper);
-  const mobile = useOS((s) => s.isMobile);
-  return wallpapers[i] ? i : mobile ? PHONE_WALLPAPER : MAC_WALLPAPER;
-}
-export function useWallpaper() {
-  const w = wallpapers[useWallpaperIndex()];
-  // a phone shows the portrait crop of the same picture
-  const mobile = useOS((s) => s.isMobile);
-  return mobile && w.phone ? { ...w, src: w.phone } : w;
+// The picture in use, with the files this device shows: a phone has its own portrait view of it.
+export function usePicture() {
+  const mobile = !!useOS((s) => s.isMobile);
+  const p = pictureOf(useOS((s) => s.wallpaper));
+  return { ...p, src: mobile ? p.phone : p.still, loopSrc: mobile ? p.phoneLoop : p.loop };
 }
 
 // dev only: lets the QA pass drive the OS from the console

@@ -199,6 +199,8 @@ export const M = {
   sheet: { type: "spring", bounce: 0, duration: 0.5 },
   // a glass surface changing shape (Control Center, the Dynamic Island, a selection drop)
   glass: { type: "spring", bounce: 0.2, duration: 0.45 },
+  // a screen or a card sent off by a swipe: it leaves with the finger's speed
+  push: { type: "spring", bounce: 0, duration: 0.33 },
   // let go after a drag: seeded with the release velocity, the only bounce a finger earns
   fling: { type: "spring", bounce: 0.15, duration: 0.5 },
   // a move between two places on screen (minimise into the Dock)
@@ -1027,6 +1029,12 @@ function useAppearance() {
       const saved = localStorage.getItem("aos.appearance");
       if (saved === "light" || saved === "dark" || saved === "auto") useOS.setState({ appearance: saved });
       if (localStorage.getItem("aos.reduce") === "1") useOS.setState({ reduceEffects: true });
+      const wallpaper = localStorage.getItem("aos.wallpaper");
+      if (wallpaper) useOS.setState({ wallpaper });
+      // still if that was the choice, or if the browser asks for less data and nothing was chosen
+      const moves = localStorage.getItem("aos.wallpaper.moves");
+      const saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+      if (moves === "0" || (!moves && saver)) useOS.setState({ wallpaperMoves: false });
     } catch {}
   }, []);
   const reduce = useOS((s) => s.reduceEffects);
@@ -1348,9 +1356,9 @@ export function ListRow({ icon, title, sub, detail, chevron, href, onClick, mac 
     <>
       {icon}
       <span className="list-body">
-        <span className="min-w-0 flex-1">
+        <span className={`min-w-0 flex-1 ${sub && !mac ? "py-2" : ""}`}>
           <span className={`block truncate text-[var(--label)] ${mac ? "m-body" : "t-body"}`}>{title}</span>
-          {sub && <span className={`block truncate text-[var(--label-2)] ${mac ? "m-sub" : "t-foot"}`}>{sub}</span>}
+          {sub && <span className={`text-[var(--label-2)] ${mac ? "m-sub block truncate" : "t-foot line-clamp-2"}`}>{sub}</span>}
         </span>
         {detail && <span className={`shrink-0 text-[var(--label-2)] ${mac ? "m-body" : "t-body"}`}>{detail}</span>}
         {chevron && <Sym icon={ChevronRight} size={mac ? 14 : 20} className={`${mac ? "-mr-1" : "-mr-1.5"} shrink-0 text-[var(--label-3)]`} weight="semibold" />}
