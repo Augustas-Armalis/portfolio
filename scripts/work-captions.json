@@ -25,5 +25,62 @@
   },
   "poof-09-faq": {
     "title": "FAQ"
+  },
+  "acquisity-12-case-study": {
+    "title": "Acquisity case study"
+  },
+  "kaching-16-case-study": {
+    "title": "Kaching case study"
+  },
+  "contles-01-home": {
+    "title": "Contles, the home page"
+  },
+  "contles-02-for-brands": {
+    "title": "Contles, for brands"
+  },
+  "contles-03-campaign-brief": {
+    "title": "Contles, a campaign brief"
+  },
+  "contles-04-wallet": {
+    "title": "Contles, the wallet"
+  },
+  "filzy-01-convert": {
+    "title": "Filzy, convert"
+  },
+  "filzy-02-compress": {
+    "title": "Filzy, compress"
+  },
+  "filzy-03-extract": {
+    "title": "Filzy, extract"
+  },
+  "lunor-01-home": {
+    "title": "Lunor, the home page"
+  },
+  "lunor-02-library": {
+    "title": "Lunor, the library"
+  },
+  "lunor-03-designs": {
+    "title": "Lunor, the designs"
+  },
+  "sellify-01-website": {
+    "title": "Sellify, the website"
+  },
+  "capto-01-features": {
+    "title": "Capto, what you get"
+  },
+  "studio-01-cordon": {
+    "title": "Cordon"
+  },
+  "studio-02-sable": {
+    "title": "Sable"
+  },
+  "studio-03-quorum": {
+    "title": "Quorum"
+  },
+  "studio-04-payment-routing": {
+    "title": "Payment routing"
+  },
+  "studio-05-pipeline": {
+    "title": "Pipeline"
   }
 }

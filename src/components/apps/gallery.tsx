@@ -12,7 +12,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, 
 import { flushSync } from "react-dom";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Minus, Play, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { gallery, webstern, type Media } from "@/content";
+import { gallery, moreWork, webstern, type Media } from "@/content";
 import { useOS } from "@/store";
 import { Sym } from "../symbols";
 import { Btn, M, reducedMotion, Segmented, Toolbar, useChrome, usePhoneBack } from "../ui";
@@ -23,7 +23,10 @@ type Item = Media & { work?: boolean; project?: string };
 const byDate = (a: Item, b: Item) => ((a.date ?? "") < (b.date ?? "") ? 1 : (a.date ?? "") > (b.date ?? "") ? -1 : 0);
 const TRAVELS: Item[] = [...gallery.media.filter((m) => m.kind === "video").sort(byDate), ...gallery.media.filter((m) => m.kind === "photo").sort(byDate)];
 // Design work: the few screens chosen in content.ts, from the case studies
-const workById = new Map(webstern.projects.flatMap((p) => p.items.map((m): [string, Item] => [m.id, { ...m, work: true, project: p.title }])));
+const workById = new Map([
+  ...webstern.projects.flatMap((p) => p.items.map((m): [string, Item] => [m.id, { ...m, work: true, project: p.title }])),
+  ...moreWork.map((m): [string, Item] => [m.id, { ...m, work: true, project: m.title.replace(/,.*/, "") }]),
+]);
 const DESIGN: Item[] = gallery.design.map((id) => workById.get(id)).filter((m): m is Item => !!m);
 type Tab = "travels" | "design";
 const TITLES: Record<Tab, string> = { travels: "My travels", design: "Design work" };
@@ -487,7 +490,7 @@ function Viewer({ list, index, setIndex, close: put, label, originOf }: { list: 
         ) : m.work ? (
           // his studio's: the project's case study
           <a href={m.credit.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-white/75 hover:text-white">
-            {m.credit.by} case study on webstern.co
+            {m.credit.line ?? `${m.credit.by} case study on webstern.co`}
             <Sym icon={ArrowUpRight} size={11} weight="medium" />
           </a>
         ) : (

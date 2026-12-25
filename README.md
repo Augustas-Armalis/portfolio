@@ -32,4 +32,6 @@ bun run media -- "/path/to/folder"
 
 Only new or changed files are encoded again; add `--force` to redo everything. Titles come from the filename, or the date for camera names like `IMG_1234`. A better title (and an optional `place`) goes in `scripts/media-captions.json`, keyed by the file's id (`porshe.JPG` is `porshe`).
 
+Design work goes through the same script with `--set=work` (into `public/gallery/work/` and `src/work.json`, files named `<project>--<nn>-<caption>.png`, titles in `scripts/work-captions.json`). Add `--add` to bring in a few new pictures and keep the ones already there.
+
 The Gallery shows only your own work. It opens on My travels: your photos and film, film first, under a few words from you. Design work is a small second tab, with a few Webstern screens chosen by id in `gallery.design` in `src/content.ts` and links to webstern.co. Shots opens on that tab.

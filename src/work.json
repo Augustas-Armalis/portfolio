@@ -659,6 +659,291 @@
         "zoom": "/gallery/work/poof-10-call-to-action-3200.webp"
       },
       "stamp": "418371:1795558895840"
+    },
+    {
+      "id": "acquisity-12-case-study",
+      "kind": "photo",
+      "title": "Acquisity case study",
+      "album": "acquisity",
+      "w": 1200,
+      "h": 630,
+      "placeholder": "data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAABwBACdASoYAA0APu1iqU2ppaOiMAgBMB2JYwC7MoAC/KU7q3q3mD+2wcYYAAD+8rSKUKT5l4RcSLQYHknRamFemBV9wL4L3hqZWE+QgaJXFFnkQfO/trrCxiPvKU2TwIHZC+EUWcMEAA==",
+      "srcs": {
+        "grid": "/gallery/work/acquisity-12-case-study-800.webp",
+        "viewer": "/gallery/work/acquisity-12-case-study-1920.webp",
+        "zoom": "/gallery/work/acquisity-12-case-study-3200.webp"
+      },
+      "stamp": "139018:1798227329097"
+    },
+    {
+      "id": "capto-01-features",
+      "kind": "photo",
+      "title": "Capto, what you get",
+      "album": "capto",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAABwAwCdASoYAA8APu1iqU2ppaOiMAgBMB2JaQAAXfTnoULel8AA/vGAp0gxinAuXuIzBh2w5AAIocBBXUYiUh5OqVkfjaz9ir7eyQwAAAA=",
+      "srcs": {
+        "grid": "/gallery/work/capto-01-features-800.webp",
+        "viewer": "/gallery/work/capto-01-features-1920.webp",
+        "zoom": "/gallery/work/capto-01-features-3200.webp"
+      },
+      "stamp": "297700:1798227329129"
+    },
+    {
+      "id": "contles-01-home",
+      "kind": "photo",
+      "title": "Contles, the home page",
+      "album": "contles",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAACQAwCdASoYAA8APu1Ct1apoqakGAEwHYlnAABc66kMDy3hASAAAP7zdIaqGbDvmxwxNteQqfn/oo9Ct5eWt7QHnS2IUfFZq6K+RcSxbv5Qalgx0bqUNsCUK0jwUNQGMRQAAA==",
+      "srcs": {
+        "grid": "/gallery/work/contles-01-home-800.webp",
+        "viewer": "/gallery/work/contles-01-home-1920.webp",
+        "zoom": "/gallery/work/contles-01-home-3200.webp"
+      },
+      "stamp": "361391:1798227329117"
+    },
+    {
+      "id": "contles-02-for-brands",
+      "kind": "photo",
+      "title": "Contles, for brands",
+      "album": "contles",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAAAQBACdASoYAA8APu1mq04ppaQiMAgBMB2JZwAAW+ylcYc0FH/7dFkQAAD+8346K/AJZabUMfB+FSiLkSBcD0+vGoocxL+gsknm05R9u/Daa5iX3d8n9ZahRLugOs+DhY6lyEIpM4EAAA==",
+      "srcs": {
+        "grid": "/gallery/work/contles-02-for-brands-800.webp",
+        "viewer": "/gallery/work/contles-02-for-brands-1920.webp",
+        "zoom": "/gallery/work/contles-02-for-brands-3200.webp"
+      },
+      "stamp": "305316:1798227329120"
+    },
+    {
+      "id": "contles-03-campaign-brief",
+      "kind": "photo",
+      "title": "Contles, a campaign brief",
+      "album": "contles",
+      "w": 1758,
+      "h": 990,
+      "placeholder": "data:image/webp;base64,UklGRn4AAABXRUJQVlA4IHIAAAAQBACdASoYAA4APu1kqk4ppaQiMAgBMB2JQBOkAfkra2AHaxPFa/hPWAD++KWR02FyZjCbrKLLuUZc935PBh474RaqdB7t+RtKhdTRFJSxf+ZprRlMyk9BAK6kTvvVtCqdVSU1YO5LfC4rSdPDycMZgAA=",
+      "srcs": {
+        "grid": "/gallery/work/contles-03-campaign-brief-800.webp",
+        "viewer": "/gallery/work/contles-03-campaign-brief-1920.webp",
+        "zoom": "/gallery/work/contles-03-campaign-brief-3200.webp"
+      },
+      "stamp": "394353:1798227566804"
+    },
+    {
+      "id": "contles-04-wallet",
+      "kind": "photo",
+      "title": "Contles, the wallet",
+      "album": "contles",
+      "w": 1758,
+      "h": 990,
+      "placeholder": "data:image/webp;base64,UklGRngAAABXRUJQVlA4IGwAAABQBACdASoYAA4APu1oqk6ppiQiMAgBMB2JYwCdH8AJW2YJ3PFk4YU7Ax+QAP732tdkZXsAX6cfUseQF5iOnPCnMJAKW0LrZwPYmmz5d0GgD78AdzSjgnS+7NsyquqY263FcPBJOFymevjAAAA=",
+      "srcs": {
+        "grid": "/gallery/work/contles-04-wallet-800.webp",
+        "viewer": "/gallery/work/contles-04-wallet-1920.webp",
+        "zoom": "/gallery/work/contles-04-wallet-3200.webp"
+      },
+      "stamp": "388327:1798227329126"
+    },
+    {
+      "id": "filzy-01-convert",
+      "kind": "photo",
+      "title": "Filzy, convert",
+      "album": "filzy",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRnwAAABXRUJQVlA4IHAAAABwAwCdASoYAA8APu1kqU2ppaQiMAgBMB2JaQAAW+yD/nnZTKAA/tIL7/wVjLituYN0sBEilWUv+FFNGhm2FDuLLtPil822d265yW8PMjneF5PoPZpFIl2uzThegcdsqoLX0xZv6/7a1HnSnbkMAAAA",
+      "srcs": {
+        "grid": "/gallery/work/filzy-01-convert-800.webp",
+        "viewer": "/gallery/work/filzy-01-convert-1920.webp",
+        "zoom": "/gallery/work/filzy-01-convert-3200.webp"
+      },
+      "stamp": "341316:1798227566861"
+    },
+    {
+      "id": "filzy-02-compress",
+      "kind": "photo",
+      "title": "Filzy, compress",
+      "album": "filzy",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAACQAwCdASoYAA8APu1kqk4ppaQiMAgBMB2JaQAAW+kFXc0u4lmAAP7CVFGlN7jpJ84GgiafR0ruXuYiQ1W93CnOTngqro60Mea33k53bpD1UzOZqXxRDOW6ikyTbVY+lNyJETS9dwAAAA==",
+      "srcs": {
+        "grid": "/gallery/work/filzy-02-compress-800.webp",
+        "viewer": "/gallery/work/filzy-02-compress-1920.webp",
+        "zoom": "/gallery/work/filzy-02-compress-3200.webp"
+      },
+      "stamp": "348899:1798227566876"
+    },
+    {
+      "id": "filzy-03-extract",
+      "kind": "photo",
+      "title": "Filzy, extract",
+      "album": "filzy",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAACQAwCdASoYAA8APu1iqU2ppaOiMAgBMB2JaQAAW+taPfNpkZ9oAP7m0kx8Nl5vVwY0z08zSvYUju37NmaYzSnA5wEP966mI+HKQkc57Es1zGrU5nifb/+h2pCbvDIqS/wzGBsbKYFOdsvPjSNG7lZqvcIFgAAA",
+      "srcs": {
+        "grid": "/gallery/work/filzy-03-extract-800.webp",
+        "viewer": "/gallery/work/filzy-03-extract-1920.webp",
+        "zoom": "/gallery/work/filzy-03-extract-3200.webp"
+      },
+      "stamp": "92883:1798227566977"
+    },
+    {
+      "id": "kaching-16-case-study",
+      "kind": "photo",
+      "title": "Kaching case study",
+      "album": "kaching",
+      "w": 1200,
+      "h": 630,
+      "placeholder": "data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAADwAwCdASoYAA0APu1iqU2ppaQiMAgBMB2JZwDKACGYI4VMxh1V/QYAAP7Ikm1VxtBqr+pidIrQImnwV8oRBntRbqMar4K5/sgQbX/YJt7e31xdQlVPSd3uUYFAnhC5++f94243cKtWMfA+5mai1CJqjV70AgkoAAA=",
+      "srcs": {
+        "grid": "/gallery/work/kaching-16-case-study-800.webp",
+        "viewer": "/gallery/work/kaching-16-case-study-1920.webp",
+        "zoom": "/gallery/work/kaching-16-case-study-3200.webp"
+      },
+      "stamp": "364806:1798227329091"
+    },
+    {
+      "id": "lunor-01-home",
+      "kind": "photo",
+      "title": "Lunor, the home page",
+      "album": "lunor",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRnwAAABXRUJQVlA4IHAAAAAQBACdASoYAA8APu1kqk4ppaQiMAgBMB2JZwAAXBXOqXxQevyNgcH0AAD+83RrBOnRIJPYxZglaYJwVPb7Y0tqef0/R+Poi5yw5pEy/R5RMET8r8Mown9FFgEVTCpjN/7M2NkoR6H//LPqnFenQAAA",
+      "srcs": {
+        "grid": "/gallery/work/lunor-01-home-800.webp",
+        "viewer": "/gallery/work/lunor-01-home-1920.webp",
+        "zoom": "/gallery/work/lunor-01-home-3200.webp"
+      },
+      "stamp": "504132:1798227566815"
+    },
+    {
+      "id": "lunor-02-library",
+      "kind": "photo",
+      "title": "Lunor, the library",
+      "album": "lunor",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRpwAAABXRUJQVlA4IJAAAADwAwCdASoYAA8APu1iqU2ppaQiMAgBMB2JaQAAXAYSpYTbj19GbbDIAP7x8Df/xghoh9f4ar/+Rl5og70fB8wUa65pmXd1Io37y+Pag9Mgjv+sYUW7k6u09uPFWkSJxkVriz2elOpos9e1//UHZl/fwY0u9nZ64u9TMu+7oT8cftH3fiON6yyLnoZuuinAgAA=",
+      "srcs": {
+        "grid": "/gallery/work/lunor-02-library-800.webp",
+        "viewer": "/gallery/work/lunor-02-library-1920.webp",
+        "zoom": "/gallery/work/lunor-02-library-3200.webp"
+      },
+      "stamp": "1192058:1798227329109"
+    },
+    {
+      "id": "lunor-03-designs",
+      "kind": "photo",
+      "title": "Lunor, the designs",
+      "album": "lunor",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAAAwBACdASoYAA8APu1iqU2ppaOiMAgBMB2JQBgb5YA1vl5B21gKxePs7QAA/u/Dvtq6fq4cugOUIGaisX2HDMEoSE4Cer37CCmQQ3ayyBli+jljphI+Zj+yGw26RU42Bmepz0mUaa2TyoRiqviI38vzXGAyNPu3//4sMnLO6kq2date0ZgIqK/vvKf/jZwofTE1rvOQYu1n6kzP4jbmoTfX1BoMyM0kSJRZjYAA",
+      "srcs": {
+        "grid": "/gallery/work/lunor-03-designs-800.webp",
+        "viewer": "/gallery/work/lunor-03-designs-1920.webp",
+        "zoom": "/gallery/work/lunor-03-designs-3200.webp"
+      },
+      "stamp": "2119841:1798227566829"
+    },
+    {
+      "id": "sellify-01-website",
+      "kind": "photo",
+      "title": "Sellify, the website",
+      "album": "sellify",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAADQAwCdASoYAA8APu1iqU2ppaQiMAgBMB2JZwDDNCHZ0IUlAol0fgAA/vHJ3alYZoIDNlbCGaQn46KAbppiiokDhcJQ02r+r4RdozEAAAA=",
+      "srcs": {
+        "grid": "/gallery/work/sellify-01-website-800.webp",
+        "viewer": "/gallery/work/sellify-01-website-1920.webp",
+        "zoom": "/gallery/work/sellify-01-website-3200.webp"
+      },
+      "stamp": "918453:1798227329101"
+    },
+    {
+      "id": "studio-01-cordon",
+      "kind": "photo",
+      "title": "Cordon",
+      "album": "studio",
+      "w": 2000,
+      "h": 1250,
+      "placeholder": "data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAABQAwCdASoYAA8APu1kqU2ppaOiMAgBMB2JaQAAW+sv2Sc2wAD+8paSdcUSu2N5HciV9Mq8V2nkPZPkX0lMNq4XYGzt2eBdgOj6CQwAAAA=",
+      "srcs": {
+        "grid": "/gallery/work/studio-01-cordon-800.webp",
+        "viewer": "/gallery/work/studio-01-cordon-1920.webp",
+        "zoom": "/gallery/work/studio-01-cordon-3200.webp"
+      },
+      "stamp": "176010:1798227328346"
+    },
+    {
+      "id": "studio-02-sable",
+      "kind": "photo",
+      "title": "Sable",
+      "album": "studio",
+      "w": 2000,
+      "h": 1250,
+      "placeholder": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAABwAwCdASoYAA8ALrV2u12jqampiYC0S0gABc6/+U/eVf4jwAAA/vkVE1HoY0FCznIAX44oPH1HMCKQdODgWFAOINIncM7pBEsxZItxs1hRiG5HqOAAAA==",
+      "srcs": {
+        "grid": "/gallery/work/studio-02-sable-800.webp",
+        "viewer": "/gallery/work/studio-02-sable-1920.webp",
+        "zoom": "/gallery/work/studio-02-sable-3200.webp"
+      },
+      "stamp": "174478:1798227328553"
+    },
+    {
+      "id": "studio-03-quorum",
+      "kind": "photo",
+      "title": "Quorum",
+      "album": "studio",
+      "w": 2000,
+      "h": 1250,
+      "placeholder": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAAAQAwCdASoYAA8APu1iqU2ppaOiMAgBMB2JZwAAXKuqooAA/vHqeMik5FXqNgRfv7e+0Q4jrfYxr4b+AIGKLy/r7ionax/tC6JB4AAA",
+      "srcs": {
+        "grid": "/gallery/work/studio-03-quorum-800.webp",
+        "viewer": "/gallery/work/studio-03-quorum-1920.webp",
+        "zoom": "/gallery/work/studio-03-quorum-3200.webp"
+      },
+      "stamp": "135314:1798227328731"
+    },
+    {
+      "id": "studio-04-payment-routing",
+      "kind": "photo",
+      "title": "Payment routing",
+      "album": "studio",
+      "w": 2000,
+      "h": 1500,
+      "placeholder": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAAAQBACdASoYABIAPuVepk2pJSOiN/VYASAciWkAAC34B117OZxd6vdYAAD+9CnoLDLJTPJW00txi/etzvRE7k4ClG+MFK9xbJgAAA==",
+      "srcs": {
+        "grid": "/gallery/work/studio-04-payment-routing-800.webp",
+        "viewer": "/gallery/work/studio-04-payment-routing-1920.webp",
+        "zoom": "/gallery/work/studio-04-payment-routing-3200.webp"
+      },
+      "stamp": "142542:1798227328928"
+    },
+    {
+      "id": "studio-05-pipeline",
+      "kind": "photo",
+      "title": "Pipeline",
+      "album": "studio",
+      "w": 2000,
+      "h": 1722,
+      "placeholder": "data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAABwAwCdASoYABUAPu1sqlEppaOiqAqpMB2JZ2mrWXYJ9aYx+wAA/vBJ3KXXgnogjz1V3o6SDCzHEBtYolFuKc0dGjYObFRWHsQmWhmGAAAAAA==",
+      "srcs": {
+        "grid": "/gallery/work/studio-05-pipeline-800.webp",
+        "viewer": "/gallery/work/studio-05-pipeline-1920.webp",
+        "zoom": "/gallery/work/studio-05-pipeline-3200.webp"
+      },
+      "stamp": "157368:1798227329081"
     }
   ],
   "films": []
