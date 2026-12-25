@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { painter, stories } from "@/ciurlionis";
+import World from "./World";
 
 const SITE = "https://augustasarmalis.com";
 const TITLE = "Čiurlionio takais · Augustas Armalis";
@@ -26,6 +27,7 @@ const jsonLd = {
   creator: { "@id": `${SITE}/#person` },
   isPartOf: { "@id": `${SITE}/#website` },
   about: { "@type": "Person", name: painter.name, birthDate: "1875", deathDate: "1911", jobTitle: "Painter and composer", sameAs: "https://en.wikipedia.org/wiki/Mikalojus_Konstantinas_%C4%8Ciurlionis" },
+  hasPart: stories.map((s) => ({ "@type": "CreativeWork", name: `${s.title}, a world to fly through`, url: `${SITE}/ciurlionis/${s.slug}/` })),
   isBasedOn: stories.map((s) => ({ "@type": "VisualArtwork", name: s.title, dateCreated: s.year.replace("–", "/"), image: `${SITE}${s.file}`, creator: { "@type": "Person", name: painter.name } })),
 };
 
@@ -57,38 +59,8 @@ export default function Ciurlionis() {
 
       <ol>
         {stories.map((s, i) => (
-          <li key={s.world} className="relative isolate flex min-h-[min(100svh,980px)] flex-col justify-end overflow-hidden border-t border-white/10 max-md:min-h-0">
-            <img
-              src={`/ciurlionis/${s.world}.webp`}
-              srcSet={`/ciurlionis/${s.world}-960.webp 960w, /ciurlionis/${s.world}.webp 1920w`}
-              sizes="(max-width: 767px) 160vw, 100vw"
-              width={1920}
-              height={1080}
-              alt={`${s.title} as a world: ${s.flown}`}
-              loading={i < 1 ? "eager" : "lazy"}
-              decoding="async"
-              className="inset-0 -z-10 h-full w-full object-cover max-md:aspect-[4/3] md:absolute"
-            />
-            <div aria-hidden className="absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,rgb(8_10_16/0.72)_0%,rgb(8_10_16/0.46)_32%,transparent_62%)] md:block" />
-            <div className="mx-auto w-full max-w-[1360px] px-5 pb-12 max-md:-mt-16 sm:px-10 md:pb-[clamp(36px,7vh,80px)]">
-              <img
-                src={s.file}
-                width={s.w}
-                height={s.h}
-                alt={`${s.title}, ${s.year}, by ${painter.short}. ${s.painted}`}
-                loading={i < 1 ? "eager" : "lazy"}
-                decoding="async"
-                className="h-auto max-h-[46svh] w-auto max-w-[min(68vw,340px)] shadow-[0_2px_4px_rgb(0_0_0/0.35),0_24px_60px_-12px_rgb(0_0_0/0.65)]"
-              />
-              <h2 className="mt-6 text-[clamp(24px,2.4vw,36px)] font-medium leading-[1.08] tracking-[-0.035em]">{s.title}</h2>
-              <p className="mt-1 text-[14px] text-[#f2f1ec]/70">{s.year}</p>
-              <p className="mt-3 max-w-[44ch] text-[clamp(16px,1.15vw,18px)] leading-[1.5] text-[#f2f1ec]/90">
-                {s.painted} {s.flown}
-              </p>
-              <a href={`/?fly=${s.world}`} className="mt-5 inline-flex h-11 items-center rounded-full bg-[#f2f1ec] px-5 text-[15px] font-medium text-[#0c0f17] transition-[background-color,transform] duration-150 hover:bg-white active:scale-[0.98]">
-                Fly here
-              </a>
-            </div>
+          <li key={s.world} className="border-t border-white/10">
+            <World s={s} eager={i < 1} />
           </li>
         ))}
       </ol>
