@@ -1033,7 +1033,7 @@ function PowerSheet({ onClose }: { onClose: () => void }) {
 
 // ---------- iOS navigation: large title that collapses into the nav bar ----------
 
-function AppScroll({ id, ground, dark, onClose, onBack }: { id: AppId; ground: string; dark: boolean; onClose: () => void; onBack?: () => void }) {
+function AppScroll({ id, ground, dark, onClose, onBack, onTurn }: { id: AppId; ground: string; dark: boolean; onClose: () => void; onBack?: () => void; onTurn: (pushed: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll({ container: ref });
   // a pushed screen (a Settings pane, a Taste list): Back top-left, and the large title names it
@@ -1066,6 +1066,9 @@ function AppScroll({ id, ground, dark, onClose, onBack }: { id: AppId; ground: s
     was.current = pushed;
     if (pushed) left.current = el.scrollTop;
     el.scrollTop = pushed ? 0 : left.current;
+    onTurn(pushed);
+    // onTurn only starts the slide
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pushed]);
   const title = detail?.title ?? phoneTitle(id);
   const btn = dark ? `${glass("btn-dark")} text-white/90` : `${glass("btn")} text-[#3C3C43]/75`;
@@ -1315,6 +1318,39 @@ function AppWindow({ id, origin, enter, depth, closing, landing, canPop, topX, o
   const [behind, setBehind] = useState<{ shot: Shot; over: boolean } | null>(null);
   const behindX = useTransform(navX, (v) => (behind?.over ? 0 : (Math.min(v, vw) - vw) * 0.3));
   const behindDim = useTransform(navX, [0, vw], [0.12, 0]);
+  // A screen inside the app is pushed or left as a whole, its title and buttons with it, the way the swipe moves it:
+  // pushed, it slides over the picture of the one it covers; left by Back, its own picture slides off the one below.
+  const outX = useMotionValue(0);
+  const outDim = useTransform(outX, [0, vw], [0.12, 0]);
+  const [leaving, setLeaving] = useState<Shot | null>(null);
+  const swiped = useRef(false);
+  const turn = (pushed: boolean) => {
+    const shot = pushed ? (backs.current[backs.current.length - 1]?.shot ?? null) : lastShot.current;
+    if (!pushed) lastShot.current = null;
+    if (!shot || swiped.current || reducedMotion()) return;
+    slide.current?.stop();
+    if (pushed) {
+      setLeaving(null);
+      setBehind({ shot, over: false });
+      navX.set(vw);
+      slide.current = animate(navX, 0, { ...M.ui, onComplete: () => setBehind(null) });
+      return;
+    }
+    setBehind(null);
+    setLeaving(shot);
+    // left while it was still coming in: it goes back from where it had got to
+    const at = Math.max(0, navX.get());
+    outX.set(at);
+    navX.set((at - vw) * 0.3);
+    slide.current = animate(outX, vw, {
+      ...M.ui,
+      onUpdate: (v) => navX.set((Math.min(v, vw) - vw) * 0.3),
+      onComplete: () => {
+        navX.set(0);
+        setLeaving(null);
+      },
+    });
+  };
   const registry = useMemo(
     () => ({
       add: (fn: () => void) => {
@@ -1347,6 +1383,10 @@ function AppWindow({ id, origin, enter, depth, closing, landing, canPop, topX, o
   const edge = useEdgeSwipe({
     start: () => {
       slide.current?.stop();
+      if (leaving) {
+        setLeaving(null);
+        navX.set(0);
+      }
       const last = backs.current[backs.current.length - 1];
       mode.current = last ? "nested" : canPop ? "pop" : "close";
       if (mode.current === "close") onCover(false);
@@ -1386,9 +1426,13 @@ function AppWindow({ id, origin, enter, depth, closing, landing, canPop, topX, o
           requestAnimationFrame(() => {
             const back = backs.current[backs.current.length - 1];
             flushSync(() => setBehind((b) => (b ? { ...b, over: true } : b)));
+            swiped.current = true;
             instantly(
               () => back?.fn(),
-              () => setBehind(null),
+              () => {
+                swiped.current = false;
+                setBehind(null);
+              },
             );
             navX.set(0);
           });
@@ -1474,9 +1518,17 @@ function AppWindow({ id, origin, enter, depth, closing, landing, canPop, topX, o
       )}
       <motion.div ref={view} style={{ opacity: contentOpacity, x: navX }} className="absolute inset-0" onClickCapture={() => !darkApp && (lastShot.current = takeShot(view.current))}>
         <PhoneBack.Provider value={registry}>
-          <AppScroll id={id} ground={ground} dark={darkApp} onClose={() => to(0)} onBack={canPop ? () => pop() : undefined} />
+          <AppScroll id={id} ground={ground} dark={darkApp} onClose={() => to(0)} onBack={canPop ? () => pop() : undefined} onTurn={turn} />
         </PhoneBack.Provider>
       </motion.div>
+      {leaving && (
+        <>
+          <motion.div aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: outDim }} />
+          <motion.div style={{ x: outX }} className="pointer-events-none absolute inset-0">
+            <ShotView shot={leaving} />
+          </motion.div>
+        </>
+      )}
       {/* the icon the app grows out of */}
       {kind === "icon" && (
         <motion.div style={{ opacity: iconOpacity, top: inset, height: vw }} className="pointer-events-none absolute inset-x-0">

@@ -47,7 +47,7 @@ export function usePhoneBack(active: boolean, back: () => void) {
   const reg = useContext(PhoneBack);
   const fn = useRef(back);
   fn.current = back;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!reg || !active) return;
     return reg.add(() => fn.current());
   }, [reg, active]);
@@ -623,71 +623,63 @@ export function SplitView({
   const split = useMemo(() => ({ open: shown, toggle: () => setShown((v) => !v) }), [shown]);
   const nav = useContext(PhoneNav);
   const pushedTitle = sections.flatMap((x) => x.items).find((i) => i.id === selected)?.label ?? "";
-  useEffect(() => {
+  // before the screen is drawn: its title and its content change in the same frame
+  useLayoutEffect(() => {
     if (!compact || !nav) return;
     nav(pushed ? { title: pushedTitle, back: () => setPushed(false) } : null);
     return () => nav(null);
   }, [compact, nav, pushed, pushedTitle]);
   usePhoneBack(compact && pushed, () => setPushed(false));
   if (compact) {
+    const list = (
+      <>
+        {header}
+        {sections.map((s, i) => (
+          <div key={i} className="mt-4">
+            {s.title && <div className="mb-[7px] px-4 text-[13px] uppercase tracking-[-0.005em] text-[#6D6D72]">{s.title}</div>}
+            <div className="sq-list overflow-hidden rounded-[12px] bg-white">
+              {s.items.map((it, j) => (
+                <button
+                  type="button"
+                  key={it.id}
+                  onClick={() => {
+                    onSelect(it.id);
+                    setPushed(true);
+                  }}
+                  className="press-row flex min-h-[44px] w-full items-center gap-3 pl-4 text-left"
+                >
+                  {it.icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center text-ink-2">{it.icon}</span>}
+                  <span className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-2 pr-4 ${it.sub ? "py-2" : ""} ${j ? "border-t-[0.5px] border-[#C6C6C8]" : ""}`}>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-[17px] tracking-[-0.02em] text-ink ${it.sub ? "font-semibold" : ""}`}>{it.label}</span>
+                      {it.sub && <span className="t-sub block truncate text-ink-2">{it.sub}</span>}
+                    </span>
+                    {it.meta}
+                    <Sym icon={ChevronRight} size={20} className="-mr-1.5 text-[#C4C4C7]" weight="semibold" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {footer}
+      </>
+    );
+    // inside a phone app the app's window slides the screen as a whole, title and buttons too (PhoneOS)
+    if (nav) return pushed ? <div className="min-h-[60vh]">{detail}</div> : <div className="px-4 pb-8">{list}</div>;
     return (
       <div className="relative overflow-hidden">
         <AnimatePresence initial={false} mode="popLayout">
           {pushed ? (
-            <motion.div
-              key="detail"
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={M.ui}
-              className="min-h-[60vh]"
-            >
-              {!nav && (
-                <button type="button" onClick={() => setPushed(false)} className="press flex h-11 items-center gap-0.5 pl-2 pr-3 text-[17px] tracking-[-0.02em] text-[var(--accent-text)]">
-                  <Sym icon={ChevronLeft} size={26} className="-mr-1" weight="semibold" /> Back
-                </button>
-              )}
+            <motion.div key="detail" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={M.ui} className="min-h-[60vh]">
+              <button type="button" onClick={() => setPushed(false)} className="press flex h-11 items-center gap-0.5 pl-2 pr-3 text-[17px] tracking-[-0.02em] text-[var(--accent-text)]">
+                <Sym icon={ChevronLeft} size={26} className="-mr-1" weight="semibold" /> Back
+              </button>
               {detail}
             </motion.div>
           ) : (
-            <motion.div
-              key="list"
-              initial={{ x: "-25%", opacity: 0.6 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: "-25%", opacity: 0.6 }}
-              transition={M.ui}
-              className="px-4 pb-8"
-            >
-              {header}
-              {sections.map((s, i) => (
-                <div key={i} className="mt-4">
-                  {s.title && <div className="mb-[7px] px-4 text-[13px] uppercase tracking-[-0.005em] text-[#6D6D72]">{s.title}</div>}
-                  <div className="sq-list overflow-hidden rounded-[12px] bg-white">
-                    {s.items.map((it, j) => (
-                      <button
-                        type="button"
-                        key={it.id}
-                        onClick={() => {
-                          onSelect(it.id);
-                          setPushed(true);
-                        }}
-                        className="press-row flex min-h-[44px] w-full items-center gap-3 pl-4 text-left"
-                      >
-                        {it.icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center text-ink-2">{it.icon}</span>}
-                        <span className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-2 pr-4 ${it.sub ? "py-2" : ""} ${j ? "border-t-[0.5px] border-[#C6C6C8]" : ""}`}>
-                          <span className="min-w-0 flex-1">
-                            <span className={`block text-[17px] tracking-[-0.02em] text-ink ${it.sub ? "font-semibold" : ""}`}>{it.label}</span>
-                            {it.sub && <span className="t-sub block truncate text-ink-2">{it.sub}</span>}
-                          </span>
-                          {it.meta}
-                          <Sym icon={ChevronRight} size={20} className="-mr-1.5 text-[#C4C4C7]" weight="semibold" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {footer}
+            <motion.div key="list" initial={{ x: "-25%", opacity: 0.6 }} animate={{ x: 0, opacity: 1 }} exit={{ x: "-25%", opacity: 0.6 }} transition={M.ui} className="px-4 pb-8">
+              {list}
             </motion.div>
           )}
         </AnimatePresence>
