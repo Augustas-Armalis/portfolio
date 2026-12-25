@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { HOME_GATE_Z } from "./flightPath";
 import { GLSL_AIR, WORLD_U, groundGLSL, type GroundPalette, type V3 } from "./worlds/kit";
-import { ORIGIN, heightGLSL, voyage, type WorldDef } from "./worlds/voyage";
+import { ORIGIN, groundAt, heightGLSL, voyage, type WorldDef } from "./worlds/voyage";
 import { DESK, GLSL_NOISE, GLSL_PATH, GLSL_SKY, pathW, pathX, SNOW, winter } from "./shared";
 import { SKY_U } from "./sky";
 import { GLSL_DESK_SHADOW } from "./World";
@@ -444,13 +444,14 @@ function makeWorldGrassMaterial(def: WorldDef, pal: GroundPalette, tile: number,
       ...WORLD_U,
       uCenter: { value: new THREE.Vector2() },
       uTile: { value: tile },
+      uEyeG: { value: 0 },
       uInner: { value: INNER_TILE },
       uWind: { value: 1 },
       uWindDir: { value: new THREE.Vector2(0.86, 0.5).normalize() },
       uTip: { value: new THREE.Color(...tip) },
     },
     vertexShader: /* glsl */ `
-      uniform float uWind; uniform vec2 uWindDir; uniform vec2 uCenter; uniform float uTile; uniform float uInner;
+      uniform float uWind; uniform vec2 uWindDir; uniform vec2 uCenter; uniform float uTile; uniform float uInner; uniform float uEyeG;
       attribute vec3 aOffset; attribute vec4 aShape;
       varying float vT; varying vec3 vN; varying vec3 vWorld; varying float vRand; varying float vWave; varying vec3 vAlb;
       ${GLSL_NOISE}
@@ -458,6 +459,14 @@ function makeWorldGrassMaterial(def: WorldDef, pal: GroundPalette, tile: number,
       ${heightGLSL(def.terrain)}
       ${groundGLSL(pal)}
       float grassMask(vec2 p, float h){ ${mask || "return 1.0;"} }
+      // (as in the home field: is the blade's foot outside the sides of the view at any height the ground can have here?)
+      bool gOut(vec2 root){
+        mat4 vp = projectionMatrix * modelViewMatrix;
+        vec4 a = vp * vec4(root.x, uEyeG - 150.0, root.y, 1.0);
+        vec4 b = vp * vec4(root.x, uEyeG + 150.0, root.y, 1.0);
+        float m = projectionMatrix[0][0] * 3.0;
+        return (a.x + a.w < -m && b.x + b.w < -m) || (a.w - a.x < -m && b.w - b.x < -m);
+      }
       void main(){
         float t = position.y; float side = position.x;
         vec2 root = mod(aOffset.xy - uCenter + uTile * 0.5, uTile) - uTile * 0.5 + uCenter;
@@ -467,9 +476,12 @@ function makeWorldGrassMaterial(def: WorldDef, pal: GroundPalette, tile: number,
         #ifndef INNER
           lod *= smoothstep(uInner * 0.3, uInner * 0.47, dc);
         #endif
+        // (what the tile has made nothing, or stands beside or behind the eye, is thrown out before the ground's formulas)
+        if (lod < 0.002 || gOut(root)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         float gh = terrainH(root);
         float slope = length(vec2(terrainH(root + vec2(1.5, 0.0)) - gh, terrainH(root + vec2(0.0, 1.5)) - gh)) / 1.5;
         lod *= smoothstep(${(water + 0.3).toFixed(2)}, ${(water + 1.3).toFixed(2)}, gh) * (1.0 - smoothstep(0.5, 0.85, slope)) * grassMask(root, gh);
+        if (lod < 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         float h = aShape.x * max(lod, 0.001); float w = aShape.y * (1.0 + dc * 0.045); float bend = aShape.z; float r = aShape.w;
         float clump = vnoise(root * 0.42 + 11.0);
         float patchN = vnoise(root * 0.11 + 3.0);
@@ -531,7 +543,7 @@ function makeWorldGrassMaterial(def: WorldDef, pal: GroundPalette, tile: number,
 }
 
 export function WorldGrass({ def, pal, tip = [0.5, 0.5, 0.2], mobile, density = 1, wind = 1, mask = "", tall = 1 }: { def: WorldDef; pal: GroundPalette; tip?: V3; mobile: boolean; density?: number; wind?: number; mask?: string; tall?: number }) {
-  const { geos, mats } = useMemo(() => {
+  const { geos, mats, see } = useMemo(() => {
     const rings: Ring[] = mobile
       ? [
           { count: Math.round(34000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, inner: true, width: 0.045 / Math.sqrt(density), height: [0.26 * tall, 0.54 * tall] },
@@ -547,7 +559,19 @@ export function WorldGrass({ def, pal, tip = [0.5, 0.5, 0.2], mobile, density = 
       return g;
     });
     const mats = rings.map((r) => makeWorldGrassMaterial(def, pal, r.wrap!, !!r.inner, tip, mask));
-    return { geos, mats };
+    // Where the eye stands, for whoever is drawing (the camera, or a gate's window), and how many blades it is worth:
+    // from the air no blade can be seen and each still costs its vertices, so the field is thinned by count with the
+    // eye's height over the ground (the order is random, and every blade there is the ground's own colour).
+    const see = (i: number, eye: THREE.Vector3) => {
+      const x = eye.x - ORIGIN.x;
+      const z = eye.z - ORIGIN.z;
+      const g = groundAt(def, x, z);
+      const u = mats[i].uniforms;
+      u.uCenter.value.set(x, z);
+      u.uEyeG.value = g;
+      geos[i].instanceCount = Math.round(rings[i].count * (1 - THREE.MathUtils.smoothstep(eye.y - ORIGIN.y - g, 38, 125)));
+    };
+    return { geos, mats, see };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, mobile, density, tall]);
   useEffect(
@@ -557,18 +581,13 @@ export function WorldGrass({ def, pal, tip = [0.5, 0.5, 0.2], mobile, density = 
     },
     [geos, mats],
   );
-  useFrame(({ camera }) => {
-    mats.forEach((m) => {
-      m.uniforms.uWind.value = wind;
-      m.uniforms.uCenter.value.set(camera.position.x - ORIGIN.x, camera.position.z - ORIGIN.z);
-    });
-  });
+  useFrame(() => mats.forEach((m) => void (m.uniforms.uWind.value = wind)));
   return (
     <>
       {geos.map((g, i) => (
         // (the blades stand round the eye that is drawing them: through a gate's window that is not the camera, and the
         // world beyond was seen without its grass until the plane was in it)
-        <mesh key={i} geometry={g} material={mats[i]} frustumCulled={false} onBeforeRender={(_r, _s, eye) => void mats[i].uniforms.uCenter.value.set(eye.position.x - ORIGIN.x, eye.position.z - ORIGIN.z)} />
+        <mesh key={i} geometry={g} material={mats[i]} frustumCulled={false} onBeforeRender={(_r, _s, eye) => see(i, eye.position)} />
       ))}
     </>
   );

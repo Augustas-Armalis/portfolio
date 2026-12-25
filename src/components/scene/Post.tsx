@@ -221,13 +221,16 @@ void main(){
 
 // the largest circle in front of (r) and behind (g) the plane inside each tile
 const TILE = /* glsl */ `
-varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; uniform int uT;
+varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; uniform int uT; uniform int uStep;
 void main(){
+  // (uStep 2: four texels at a time, read at their shared corner. In flight, where every circle is a pixel or two
+  // and changes slowly over the frame, that finds the same largest one for a quarter of the reads)
   vec2 base = floor(gl_FragCoord.xy) * float(uT);
   float near = 0.0; float far = 0.0;
-  for (int y = 0; y < 32; y++) { if (y >= uT) break;
-    for (int x = 0; x < 32; x++) { if (x >= uT) break;
-      float a = texture2D(tMap, (base + vec2(float(x), float(y)) + 0.5) * uTexel).a;
+  float at = 0.5 * float(uStep);
+  for (int y = 0; y < 32; y += uStep) { if (y >= uT) break;
+    for (int x = 0; x < 32; x += uStep) { if (x >= uT) break;
+      float a = texture2D(tMap, (base + vec2(float(x), float(y)) + at) * uTexel).a;
       near = max(near, -a); far = max(far, a);
     }
   }
@@ -749,7 +752,7 @@ function build(level: number) {
   const dofU = () => ({ tMap: { value: half.texture }, tTile: { value: tile2.texture }, uTexel: { value: new THREE.Vector2() }, uMaxR: { value: 5 } });
   const m = {
     half: pass(HALF, { tMap: { value: full.texture }, uTexel: { value: new THREE.Vector2() }, ...depthU, ...cocU, ...toneU }),
-    tile: pass(TILE, { tMap: { value: half.texture }, uTexel: { value: new THREE.Vector2() }, uT: { value: 8 } }),
+    tile: pass(TILE, { tMap: { value: half.texture }, uTexel: { value: new THREE.Vector2() }, uT: { value: 8 }, uStep: { value: 1 } }),
     tile2: pass(TILE2, { tMap: { value: tile.texture }, uTexel: { value: new THREE.Vector2() } }),
     dof: pass(DOF, dofU(), { TAPS: level >= 3 ? 36 : 22 }),
     // the camera in the hand, and the photograph itself: a rounder, quieter blur
@@ -995,6 +998,7 @@ export function Post({ level }: { level: number }) {
       const ht = p.m.tile.uniforms;
       ht.uTexel.value.set(1 / p.half.width, 1 / p.half.height);
       ht.uT.value = T;
+      ht.uStep.value = fly ? 2 : 1;
       p.m.comp.uniforms.uTileT.value = T * 2;
       run(p.m.tile, p.tile);
       p.m.tile2.uniforms.uTexel.value.set(1 / p.tile.width, 1 / p.tile.height);
