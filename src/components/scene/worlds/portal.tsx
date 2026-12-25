@@ -427,7 +427,9 @@ export function PortalWindow({ id, def, half = 15, rise = 23, fallback = false }
           // (the Offering's gate and the Finale's doorway are cut to the pointed arch they are drawn with: worlds/offering/arch.ts pointedHalf)
           float wide = ${id === "gate" || id === "seafinale" ? "max(2.0 * sqrt(max(1.0 - 0.75 * head * head, 0.0)) - 1.0, 0.0)" : "sqrt(max(1.0 - head * head, 0.0))"};
           float dx = abs(vUv.x) / max(wide, 0.001);
-          float edgeS = max(dx, head);
+          // (one measure round the whole outline, its sides and its head: taken as the greater of the two, the lit rim ran
+          // straight across under the top of the arch, a pale slab with a flat lower edge)
+          float edgeS = ${id === "rex" ? "max(dx, head)" : id === "gate" || id === "seafinale" ? "2.0 * sqrt(0.25 * (abs(vUv.x) + 1.0) * (abs(vUv.x) + 1.0) + 0.75 * head * head) - 1.0" : "length(vec2(vUv.x, head))"};
           // (a gate hung in the air has no ground to end the picture on: it thins out over its lower part instead of
           // ending in a flat line 15 m under the gate's middle, and carries no lit rim along that edge)
           float edge = max(edgeS, 1.0 - smoothstep(0.0, uBottom, vUv.y));
