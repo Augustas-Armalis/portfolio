@@ -11,7 +11,8 @@ import { createPortal } from "react-dom";
 import { Sym, type SymIcon } from "./symbols";
 import { M, glass, reducedMotion } from "./ui";
 
-export type MenuAction = { label: string; run: () => void; hint?: string; icon?: SymIcon; art?: ReactNode; checked?: boolean; disabled?: boolean } | "sep";
+// `done`: what the row says for a moment once it has been chosen, for an action whose result is nowhere on screen
+export type MenuAction = { label: string; run: () => void; done?: string; hint?: string; icon?: SymIcon; art?: ReactNode; checked?: boolean; disabled?: boolean } | "sep";
 
 /** Close when something outside is pressed. It listens on the way down, so nothing underneath can keep it from hearing. */
 export function useDismiss(open: boolean, close: () => void, inside: RefObject<HTMLElement | null>) {
@@ -43,6 +44,7 @@ export function MenuList({ items, close, onSide }: { items: MenuAction[]; close:
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(-1);
   const [blink, setBlink] = useState(false);
+  const [said, setSaid] = useState(false);
   const cur = useRef(at);
   cur.current = at;
   const done = useRef(false);
@@ -51,6 +53,13 @@ export function MenuList({ items, close, onSide }: { items: MenuAction[]; close:
       const it = items[i];
       if (done.current || !it || it === "sep" || it.disabled) return;
       done.current = true;
+      if (it.done) {
+        setAt(i);
+        setSaid(true);
+        it.run();
+        window.setTimeout(close, 750);
+        return;
+      }
       // one blink, as short as it can be and still be seen
       setAt(i);
       setBlink(true);
@@ -125,8 +134,10 @@ export function MenuList({ items, close, onSide }: { items: MenuAction[]; close:
             onClick={() => choose(i)}
             className={`flex h-[24px] w-full items-center gap-[7px] rounded-[7px] px-[8px] text-left text-[13px] leading-none tracking-[-0.003em] outline-none ${it.disabled ? "text-ink opacity-35" : at === i && !blink ? "bg-[#0A84FF] text-white" : "text-ink"}`}
           >
-            {anyIcon && <span className="flex h-4 w-4 shrink-0 items-center justify-center">{it.checked !== undefined ? it.checked ? <Sym icon={Check} size={13} weight="bold" /> : null : (it.art ?? (it.icon && <Sym icon={it.icon} size={15} />))}</span>}
-            <span className="min-w-0 flex-1 truncate">{it.label}</span>
+            {anyIcon && <span className="flex h-4 w-4 shrink-0 items-center justify-center">{it.checked !== undefined ? it.checked ? <Sym icon={Check} size={13} weight="bold" /> : null : (it.art ?? (it.icon && <Sym icon={said && at === i ? Check : it.icon} size={15} weight={said && at === i ? "bold" : undefined} />))}</span>}
+            <span className="min-w-0 flex-1 truncate" aria-live={it.done ? "polite" : undefined}>
+              {said && at === i ? it.done : it.label}
+            </span>
             {it.hint && <span className="tracking-[0.04em] opacity-45">{it.hint}</span>}
           </button>
         ),

@@ -848,8 +848,6 @@ svg.lucide.bold {
   border-radius: 18px;
   corner-shape: superellipse(1.6);
   background-color: rgb(236 236 240 / 0.72) !important;
-  -webkit-backdrop-filter: blur(30px) saturate(1.8);
-  backdrop-filter: blur(30px) saturate(1.8);
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.5), 0 8px 24px -12px rgb(16 18 24 / 0.18);
   padding-top: 44px !important;
 }
@@ -866,8 +864,6 @@ svg.lucide.bold {
   border-radius: 999px !important;
   corner-shape: round;
   background: rgb(255 255 255 / 0.72);
-  -webkit-backdrop-filter: blur(20px) saturate(1.8);
-  backdrop-filter: blur(20px) saturate(1.8);
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 2px 8px -2px rgb(16 18 24 / 0.12);
 }
 .toolbar .btn-icon {
@@ -1101,8 +1097,6 @@ a.list-row:active {
   border-radius: 18px;
   corner-shape: superellipse(1.6);
   background-color: rgb(236 236 240 / 0.72);
-  -webkit-backdrop-filter: blur(30px) saturate(1.8);
-  backdrop-filter: blur(30px) saturate(1.8);
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.5), 0 8px 24px -12px rgb(16 18 24 / 0.18);
 }
 .dark .inspector {
@@ -1220,12 +1214,12 @@ a.list-row:active {
 .dark .glass-widget { --g-fill: rgb(40 42 50 / 0.34); }
 .dark .glass-lock { --g-fill: rgb(40 42 50 / 0.3); }
 
-/* window chrome made of the same material: sidebars, inspectors and each toolbar control */
+/* window chrome made of the same material: sidebars, inspectors and each toolbar control. They have nothing but
+   the window's own flat ground behind them, so they carry the tint and the rim and no blur: blurring one colour costs a
+   pass on every frame the window moves and shows nothing. */
 .win aside[data-drag],
 .inspector {
   background-color: rgb(246 246 249 / 0.58) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(1.7);
-  backdrop-filter: blur(18px) saturate(1.7);
   box-shadow: inset 0.5px 1px 0.5px -0.25px rgb(255 255 255 / 0.9), inset -0.5px -0.6px 0.5px -0.25px rgb(255 255 255 / 0.3), 0 10px 28px -14px rgb(16 18 24 / 0.22);
 }
 /* dark: the same graphite as the window, a step lighter (white over it, so no second hue), and one even
@@ -1240,8 +1234,6 @@ a.list-row:active {
 .toolbar .seg,
 .toolbar .search {
   background: rgb(255 255 255 / 0.46);
-  -webkit-backdrop-filter: blur(8px) saturate(1.7);
-  backdrop-filter: blur(8px) var(--lg, brightness(1)) saturate(1.7);
   box-shadow: inset var(--lx, 0.4px) var(--ly, 1px) 0.5px -0.25px rgb(255 255 255 / 0.95), inset calc(var(--lx, 0.4px) * -1) -0.6px 0.5px -0.25px rgb(255 255 255 / 0.4), 0 3px 10px -4px rgb(16 18 24 / 0.18);
 }
 .dark .toolbar .btn-bordered,
@@ -1410,6 +1402,9 @@ a.list-row:active {
     visibility: visible;
     transform: none;
     transition: transform 240ms var(--ease-out), opacity 160ms ease;
+    /* here it does have something behind it */
+    -webkit-backdrop-filter: blur(24px) saturate(1.7);
+    backdrop-filter: blur(24px) saturate(1.7);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1438,6 +1433,8 @@ a.list-row:active {
     visibility: visible;
     transform: none;
     transition: transform 240ms var(--ease-out), opacity 160ms ease;
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1460,24 +1457,26 @@ html.win-busy * {
 
 /* The browser's loading line (apps/browser.tsx): it runs most of the way while a page loads and fills when it lands */
 .browser-progress {
-  width: 0;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
 }
 .browser-progress.is-loading {
   animation: browser-load 9s cubic-bezier(0.08, 0.7, 0.2, 1) forwards;
 }
 .browser-progress.is-done {
-  width: 100%;
-  transition: width 0.2s ease-out;
+  transform: none;
+  transition: transform 0.2s ease-out;
 }
 @keyframes browser-load {
   to {
-    width: 88%;
+    transform: scaleX(0.88);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .browser-progress.is-loading {
     animation: none;
-    width: 40%;
+    transform: scaleX(0.4);
   }
 }
 

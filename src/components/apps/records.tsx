@@ -232,7 +232,7 @@ function GlassQueue() {
   const p = usePlayer();
   const { video, pick } = useVideo();
   return (
-    <div data-drag className="on-dark relative flex h-full flex-col overflow-auto border-l border-white/10 bg-white/[0.07] px-6 pb-6 pt-[60px] text-white [backdrop-filter:blur(30px)_saturate(1.6)]">
+    <div data-drag className="on-dark relative flex h-full flex-col overflow-auto border-l border-white/10 bg-white/[0.07] px-6 pb-6 pt-[60px] text-white">
       <div className="eyebrow mb-3 text-white/50">Up Next</div>
       <div className="space-y-1">
         {tracks.map((t) => {
