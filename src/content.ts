@@ -212,7 +212,7 @@ export const taste = {
 const larpo: Project = {
   id: "larpo",
   name: "Webstern",
-  what: "A full-stack web partner for SaaS and AI teams.",
+  what: "We make digital products and Shopify apps look like the leader in their market.",
   story: [
     "Webstern is my main focus: a web design agency for digital products and Shopify apps. I started it alone in December 2024 and reached six figures on my own. Now there are three of us, and the aim is to do that every year.",
     "We design and build websites, brands and products, from the first sketch to full-stack code and automation, and launch in weeks. I set the direction, design the key pages, build the front end and talk to the clients. Nothing goes live before I've checked it.",
@@ -260,7 +260,8 @@ const larpo: Project = {
     },
     {
       name: "Sellify",
-      body: "An AI workspace where ecommerce brands find, make and launch winning ads. I did the branding, the website and a whole new platform look from scratch, then stayed as the lead front-end developer. The product is live; the case study is coming.",
+      body: "An AI workspace where ecommerce brands find, make and launch winning ads. I did the branding, the website and a whole new platform look from scratch, then stayed as the lead front-end developer. The product is live, and the case study is coming.",
+      soon: true,
       card: work("card-05-sellify"),
       href: "https://webstern.co/case-studies/sellify/",
     },
@@ -417,7 +418,7 @@ export const projects: Partial<Record<AppId, Project>> = {
     status: "Live",
     image: work("afilm-03-share-picture"),
     images: [work("afilm-01-home"), work("afilm-02-catalogue")],
-    numbers: [],
+    numbers: [{ label: "3D halls", value: "4" }],
     link: { label: "filzy.site/movie", href: "https://filzy.site/movie" },
     get: { label: "Open", href: "https://filzy.site/movie" },
     embeddable: true,

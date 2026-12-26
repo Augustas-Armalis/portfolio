@@ -860,15 +860,15 @@
       "kind": "photo",
       "title": "Sellify, the website",
       "album": "sellify",
-      "w": 2400,
-      "h": 1260,
-      "placeholder": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAADQAwCdASoYAA0APu1iqU2ppaQiMAgBMB2JZwDDNCHZ0IXWJcScoAAA/vHJ3aliAkEgVlbSkDDn1W4brHNlbWae+l8Ar+ZMkJz94ugA",
+      "w": 2880,
+      "h": 1800,
+      "placeholder": "data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAADQAwCdASoYAA8APu1iqU2ppaQiMAgBMB2JZwDDNCHZ0IUlAol0fgAA/vHJ3alYZoIDNlbCGaQn46KAbppiiokDhcJQ02r+r4RdozEAAAA=",
       "srcs": {
         "grid": "/gallery/work/sellify-01-website-800.webp",
         "viewer": "/gallery/work/sellify-01-website-1920.webp",
         "zoom": "/gallery/work/sellify-01-website-3200.webp"
       },
-      "stamp": "934938:1798316877157"
+      "stamp": "918453:1798227329101"
     },
     {
       "id": "studio-01-cordon",
