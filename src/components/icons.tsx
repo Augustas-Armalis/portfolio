@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, GitBranch, Zap, type LucideIcon } from "lucide-react";
+import { GitBranch, Zap, type LucideIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import type { AppId } from "@/content";
 import { Sym } from "./symbols";
@@ -19,8 +19,7 @@ export const SYSTEM_ICONS: Partial<Record<AppId, string>> = {
   records: "music.svg",
   novel: "books.svg",
   notes: "notes.svg",
-  shots: "photos.svg",
-  gallery: "preview.svg",
+  gallery: "photos.svg",
   taste: "palette.svg",
   kit: "design.svg",
   doom: "doom.svg",
@@ -136,28 +135,6 @@ const ART: Partial<Record<AppId, Art>> = {
       <circle cx="38.5" cy="28" r="3.6" fill="#ff4d2e" />
     </>
   ),
-  // AFilm: its own mark, a serif A under a warm light, between two film edges
-  filzymovie: (u) => (
-    <>
-      <Base u={u} a="#2a2522" b="#070607" />
-      <defs>
-        <radialGradient id={`${u}l`} cx="50%" cy="42%" r="50%">
-          <stop offset="0" stopColor="#f3c27a" stopOpacity=".42" />
-          <stop offset="1" stopColor="#f3c27a" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="64" height="64" fill={`url(#${u}l)`} />
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-        <g key={i} fill="#e9c88f" opacity=".55">
-          <rect x={6.5 + i * 7.8} y="6" width="3.6" height="4.4" rx="1" />
-          <rect x={6.5 + i * 7.8} y="53.6" width="3.6" height="4.4" rx="1" />
-        </g>
-      ))}
-      <text x="32" y="44.5" textAnchor="middle" fontFamily="'Iowan Old Style', 'Times New Roman', Georgia, serif" fontSize="37" fontStyle="italic" fontWeight="600" fill="#fff">
-        A
-      </text>
-    </>
-  ),
   // Minecruft: one block of its own world, drawn pixel by pixel on its three faces
   blocks: (u) => <Cube u={u} />,
   // Piano: three ivory keys under the felt
@@ -194,6 +171,9 @@ export const LOGOS: Partial<Record<AppId, Logo>> = {
   contles: { src: "/logos/contles.png", bg: "#030303" },
   filzy: { src: "/logos/filzy.png", bg: "#050505" },
   lunor: { src: "/logos/lunor.webp", bg: "#161617" },
+  // the A of its wordmark
+  filzymovie: { src: "/logos/afilm.webp", bg: "#050505" },
+  cortex: { src: "/logos/cortex.webp", bg: "#161617" },
   // his own app icon, cropped to the rug inside its frame
   rug: { src: "/lab/rug/icon.webp", bg: "#4a4d52" },
 };
@@ -232,7 +212,6 @@ const LANG = {
 type Repo = { glyph: LucideIcon; a: string; b: string; badge?: BadgeSpec };
 export const REPOS: Partial<Record<AppId, Repo>> = {
   openwhip: { glyph: Zap, a: "#FFC94A", b: "#E58A07" },
-  cortex: { glyph: Brain, a: "#A4AAB6", b: "#5E6472" },
 };
 export const BADGES: Partial<Record<AppId, BadgeSpec>> = {};
 // kept for a repository tile that wants one

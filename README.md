@@ -47,4 +47,4 @@ Only new or changed files are encoded again; add `--force` to redo everything. T
 
 Design work goes through the same script with `--set=work` (into `public/gallery/work/` and `src/work.json`, files named `<project>--<nn>-<caption>.png`, titles in `scripts/work-captions.json`). Add `--add` to bring in a few new pictures and keep the ones already there.
 
-The Gallery shows only your own work. It opens on My travels: your photos and film, film first, under a few words from you. Design work is a small second tab, with a few Webstern screens chosen by id in `gallery.design` in `src/content.ts` and links to webstern.co. Shots opens on that tab.
+The Gallery shows only your own photos and film, film first, under a few words from you. Design work is on the Webstern page: case study cards, then a gallery of screens chosen by id in `larpo.gallery` in `src/content.ts`, with a link to webstern.co/work. The old `/shots/` address opens Webstern.

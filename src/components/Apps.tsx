@@ -10,7 +10,6 @@ import { useChrome } from "./ui";
 // Each app is its own chunk. Only the shell, the icons and the player load with the desktop.
 const loaders = {
   projects: () => import("./apps/projects"),
-  photos: () => import("./apps/photos"),
   gallery: () => import("./apps/gallery"),
   taste: () => import("./apps/taste"),
   doom: () => import("./apps/doom"),
@@ -41,7 +40,6 @@ export const warmFirstWindow = () => void fetchApp("records").catch(() => undefi
 const chunkOf = (id: AppId): Part | null => {
   if (projects[id]) return "projects";
   if (id === "projects" || id === "games") return "finder";
-  if (id === "shots") return "photos";
   if (id === "kit") return "taste";
   if (id === "about" || id === "trash" || id === "terminal" || id === "game" || id === "settings") return "system";
   return id in loaders ? (id as Part) : null;
@@ -96,7 +94,6 @@ function lazy<K extends Part, P extends object>(k: K, pick: (m: Code<K>) => Reac
   };
 }
 const ProjectApp = lazy("projects", (x) => x.ProjectApp);
-const Shots = lazy("photos", (x) => x.Shots);
 const Gallery = lazy("gallery", (x) => x.Gallery);
 const Taste = lazy("taste", (x) => x.Taste);
 const Kit = lazy("taste", (x) => x.Kit);
@@ -167,8 +164,6 @@ export function AppView({ id }: { id: AppId }) {
       return <Finder start="games" />;
     case "blocks":
       return <BlocksApp />;
-    case "shots":
-      return <Shots />;
     case "taste":
       return <Taste />;
     case "kit":

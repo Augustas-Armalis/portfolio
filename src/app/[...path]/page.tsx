@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Experience from "@/components/Experience";
 import { novel, projects } from "@/content";
-import { linkOf, links, shareImage, type AppLink } from "@/links";
+import { linkOf, links, MOVED, shareImage, type AppLink } from "@/links";
 import { DEFAULT } from "@/wallpapers";
 
 const SITE = "https://augustasarmalis.com";
 
 export const dynamicParams = false;
-export const generateStaticParams = () => links.map((l) => ({ path: l.path.split("/") }));
+export const generateStaticParams = () => [...links.map((l) => l.path), ...Object.keys(MOVED)].map((x) => ({ path: x.split("/") }));
 
 type Props = { params: Promise<{ path: string[] }> };
 const find = async (params: Props["params"]) => linkOf((await params).path.join("/"))!;

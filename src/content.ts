@@ -10,12 +10,12 @@ export type UserId = "engineer" | "founder" | "art";
 
 export type AppId =
   // Finder folders, and the apps that stand on their own
-  | "projects" | "games" | "shots" | "taste" | "kit"
+  | "projects" | "games" | "taste" | "kit"
   // Projects: what he founded and runs
   | "larpo" | "lunor" | "capto" | "contles" | "filzy" | "filzymovie"
   // Lab: small tools, each a folder that opens into its own store page
   | "rug" | "slidepad" | "openwhip"
-  // Coming soon (greyed out, not opened)
+  // Coming soon
   | "cortex"
   // Games
   | "doom" | "blocks"
@@ -63,7 +63,7 @@ export const wallpapers: Wallpaper[] = [
 ];
 
 // The Dock, left to right: his apps, then the system ones after the divider.
-export const dockApps: AppId[] = ["projects", "games", "records", "novel", "notes", "shots", "gallery", "piano"];
+export const dockApps: AppId[] = ["projects", "games", "records", "novel", "notes", "gallery", "piano"];
 export const sharedApps: AppId[] = ["contact", "terminal", "settings"];
 // The desktop's dock also has the Browser beside them (the phone has a browser of its own).
 export const deskSharedApps: AppId[] = ["browser", ...sharedApps];
@@ -73,14 +73,12 @@ export const allApps: AppId[] = [...dockApps, "doom", "blocks", "taste", "kit", 
 // The Projects folder, in its groups.
 export const projectGroups: { id: "now" | "ventures" | "lab" | "soon"; title: string; apps: AppId[] }[] = [
   { id: "now", title: "Now", apps: ["larpo"] },
-  { id: "ventures", title: "Ventures", apps: ["contles", "lunor", "filzy", "capto", "filzymovie"] },
+  { id: "ventures", title: "Ventures", apps: ["lunor", "filzy", "filzymovie", "capto", "contles"] },
   { id: "lab", title: "Lab", apps: ["rug", "slidepad", "openwhip"] },
   { id: "soon", title: "Coming soon", apps: ["cortex"] },
 ];
 export const labApps: AppId[] = projectGroups[2].apps;
-export const soonApps: AppId[] = projectGroups[3].apps;
-// everything in the folder that opens (Coming soon doesn't yet)
-export const projectApps: AppId[] = projectGroups.filter((g) => g.id !== "soon").flatMap((g) => g.apps);
+export const projectApps: AppId[] = projectGroups.flatMap((g) => g.apps);
 export const gameApps: AppId[] = ["doom", "blocks"];
 
 type Size = { w: number; h: number };
@@ -92,7 +90,6 @@ const MIN_SIZE: Partial<Record<AppId, Size>> = {
   games: { w: 440, h: 380 },
   records: { w: 400, h: 540 },
   novel: { w: 420, h: 440 },
-  shots: { w: 600, h: 440 },
   gallery: { w: 560, h: 440 },
   settings: { w: 440, h: 420 },
   contact: { w: 420, h: 500 },
@@ -116,7 +113,6 @@ export function minSize(id: AppId): Size {
 export const apps: Record<AppId, { title: string; size: Size }> = {
   projects: { title: "Projects", size: { w: 980, h: 640 } },
   games: { title: "Games", size: { w: 980, h: 640 } },
-  shots: { title: "Shots", size: { w: 1000, h: 660 } },
   taste: { title: "Taste", size: { w: 700, h: 430 } },
   kit: { title: "Kit", size: { w: 480, h: 400 } },
   larpo: { title: "Webstern", size: { w: 900, h: 720 } },
@@ -128,7 +124,7 @@ export const apps: Record<AppId, { title: string; size: Size }> = {
   rug: { title: "Rug", size: { w: 860, h: 700 } },
   slidepad: { title: "Slidepad", size: { w: 860, h: 700 } },
   openwhip: { title: "Open Whip", size: { w: 860, h: 680 } },
-  cortex: { title: "Cortex", size: { w: 600, h: 400 } },
+  cortex: { title: "Cortex", size: { w: 900, h: 720 } },
   doom: { title: "DOOM", size: { w: 800, h: 560 } },
   blocks: { title: "Minecruft", size: { w: 920, h: 620 } },
   records: { title: "Records", size: { w: 920, h: 600 } },
@@ -176,40 +172,24 @@ export type Project = {
   repo?: string;
   // a line under the facts, e.g. a credit
   footnote?: string;
-  // a studio's clients, each with what was done for it: those with pictures show them, the rest are a row of text each
-  clients?: { name: string; body: string; soon?: boolean; quote?: { text: string; by: string }; pics?: string[]; href?: string }[];
-  // more of its designs, a row of small pictures at the end
-  more?: { title: string; pics: string[]; href: string };
+  // a studio's clients, each with what was done for it: those with a case study show its share picture (`card`) and
+  // open it, the rest are a row of text each
+  clients?: { name: string; body: string; soon?: boolean; quote?: { text: string; by: string }; card?: string; href?: string }[];
+  // the studio's screens, a gallery at the end of the page, with the way to all of its work
+  gallery?: { title: string; line: string; items: { name: string; src: string }[]; more: { label: string; href: string } };
 };
 
-// His studio's latest work, from webstern.co: each case study's own pictures (captured from the site and made with
-// `npm run media -- <folder> --set=work` into public/gallery/work, listed in src/work.json), Kaching first.
-// `line`: what was done, in a few words.
-export const webstern = {
-  name: "Webstern",
-  href: "https://webstern.co/work/",
-  projects: [
-    { id: "kaching", title: "Kaching", line: "A website for six Shopify apps, each with its own page and color.", href: "https://webstern.co/case-studies/kaching/" },
-    { id: "acquisity", title: "Acquisity", line: "Product design first, then the rebrand, the website and the front end.", href: "https://webstern.co/case-studies/acquisity/" },
-    { id: "god-of-prompt", title: "God of Prompt", line: "A landing page, live in one week. Then they kept us on.", href: "https://webstern.co/case-studies/god-of-prompt/" },
-    { id: "poof", title: "Poof", line: "A landing page, then a new logo and product design.", href: "https://webstern.co/case-studies/poof/" },
-  ].map((p) => ({
-    ...p,
-    items: workMedia.photos
-      .filter((w) => w.album === p.id)
-      .map((w): Media => ({ id: w.id, kind: "photo", title: w.title, src: w.srcs.viewer, thumb: w.srcs.grid, zoom: w.srcs.zoom, placeholder: w.placeholder, w: w.w, h: w.h, credit: { by: p.title, href: p.href, site: "Webstern" } })),
-  })),
-};
+// Where his studio's work is.
+export const webstern = { name: "Webstern", href: "https://webstern.co/work/" };
 
-// More of the studio's screens, from work without a case study: Sellify's website, and designs from webstern.co/work.
-const pickWork = (album: string, credit: Media["credit"]): Media[] =>
-  workMedia.photos
-    .filter((w) => w.album === album)
-    .map((w): Media => ({ id: w.id, kind: "photo", title: w.title, src: w.srcs.viewer, thumb: w.srcs.grid, zoom: w.srcs.zoom, placeholder: w.placeholder, w: w.w, h: w.h, credit }));
-export const moreWork: Media[] = [
-  ...pickWork("sellify", { by: "Sellify", href: "https://sellify.ai/", site: "sellify.ai", line: "Sellify, on sellify.ai" }),
-  ...pickWork("studio", { by: "Webstern", href: webstern.href, site: "Webstern", line: "More of the studio's work on webstern.co" }),
-];
+// A picture of the studio's work, by its id in src/work.json (made with `npm run media -- <folder> --set=work`): the
+// copy a page shows; the page finds the smaller and larger ones with copiesOf.
+const work = (id: string) => {
+  const w = workMedia.photos.find((x) => x.id === id);
+  if (!w) throw new Error(`no picture "${id}" in work.json`);
+  return w.srcs.viewer;
+};
+const screens = (name: string, ids: string[]) => ids.map((id) => ({ name, src: work(id) }));
 
 // Every copy the media pipeline made of a picture, found from any one of them: its grid, viewer and zoom sizes and
 // its 24 px blur-up. A page given the viewer copy shows the grid one in a thumbnail and the blur while it loads.
@@ -220,25 +200,6 @@ for (const m of [...ownMedia.photos, ...workMedia.photos]) {
   for (const s of Object.values(m.srcs)) copies.set(s, c);
 }
 export const copiesOf = (src: string) => copies.get(src) ?? null;
-
-export const shots = {
-  handle: "@augustasdesign",
-  href: "https://x.com/augustasdesign",
-  items: [
-    { title: "Kite", src: "/img/shot-kite.webp" },
-    { title: "Kestrel", src: "/img/shot-kestrel.webp" },
-    { title: "Quorum", src: "/img/shot-quorum.webp" },
-    { title: "Kelvane", src: "/img/shot-kelvane.webp" },
-    { title: "Tempra", src: "/img/shot-tempra.webp" },
-    { title: "Spindle", src: "/img/shot-spindle.webp" },
-    { title: "Tandem", src: "/img/shot-tandem.webp" },
-    { title: "Kinora", src: "/img/shot-kinora.webp" },
-    { title: "Linnet", src: "/img/shot-linnet.webp" },
-    { title: "Halyard", src: "/img/shot-halyard.webp" },
-    { title: "Ferry", src: "/img/shot-ferry.webp" },
-    { title: "Rimeo", src: "/img/shot-rimeo.webp" },
-  ],
-};
 
 export const taste = {
   rules: ["Cool greys only.", "No pill shapes. Small, even corners.", "Motion needs a reason.", "Regular layouts, new parts.", "Measure. 4px matters."],
@@ -253,23 +214,17 @@ const larpo: Project = {
   name: "Webstern",
   what: "A full-stack web partner for SaaS and AI teams.",
   story: [
-    "Webstern is my main focus. I started it alone in December 2024 and reached six figures on my own. Now there are three of us, and the aim is to do that every year.",
-    "We design and build websites, brands and products, from the first sketch to the live code. I set the direction, design the key pages, build the front end and talk to the clients. Nothing goes live before I've checked it.",
+    "Webstern is my main focus: a web design agency for digital products and Shopify apps. I started it alone in December 2024 and reached six figures on my own. Now there are three of us, and the aim is to do that every year.",
+    "We design and build websites, brands and products, from the first sketch to full-stack code and automation, and launch in weeks. I set the direction, design the key pages, build the front end and talk to the clients. Nothing goes live before I've checked it.",
     "People come for one thing and stay for the rest. Acquisity came for product design, then we did the rebrand, the website and the front end. God of Prompt got a landing page live in one week, and kept us on.",
   ],
   role: "Founder & lead design engineer",
   years: "Dec 2024 – now",
   status: "Open",
   stack: "Figma, Framer, Next.js, Astro, Sanity",
-  // Kaching first, one page for each of its apps and colors; the other clients' pictures are with their stories below
-  // (the media pipeline's viewer copies; the page finds their smaller ones)
-  image: "/gallery/work/kaching-04-bundles-app-1920.webp",
-  images: [
-    "/gallery/work/kaching-08-subscriptions-app-1920.webp",
-    "/gallery/work/kaching-10-cart-app-1920.webp",
-    "/gallery/work/kaching-15-affiliate-1920.webp",
-    "/gallery/work/kaching-06-black-friday-campaign-1920.webp",
-  ],
+  // Kaching first, one page for each of its apps and colors; the other clients' screens are in the gallery below
+  image: work("kaching-04-bundles-app"),
+  images: [work("kaching-08-subscriptions-app"), work("kaching-10-cart-app"), work("kaching-15-affiliate"), work("kaching-06-black-friday-campaign")],
   numbers: [
     { label: "Revenue", value: "6 figures" },
     { label: "Team", value: "3" },
@@ -278,41 +233,64 @@ const larpo: Project = {
   clients: [
     {
       name: "Kaching",
-      body: "A new website for six Shopify apps, installed by 120,000+ merchants. Every app has its own page, and their team runs the CMS without us. Eight weeks, live before Black Friday.",
-      quote: { text: "Finally, Kaching Appz has a website I'm honestly proud of.", by: "Erikas Mališauskas, CEO" },
-      pics: ["/gallery/work/kaching-01-home-1920.webp", "/gallery/work/kaching-09-mcp-1920.webp", "/gallery/work/kaching-02-the-apps-1920.webp"],
+      body: "One of the biggest app companies on Shopify: 120,000+ merchants and $3.3B+ added to their sales. We did their entire website, the updated branding, custom integrations and a CMS their team runs alone. Live in eight weeks, before Black Friday.",
+      quote: { text: "Finally, Kaching Appz has a website I'm honestly proud of.", by: "Erikas Mališauskas, founder" },
+      card: work("card-01-kaching"),
       href: "https://webstern.co/case-studies/kaching/",
     },
     {
+      name: "Love Loyalty",
+      body: "1,500+ Shopify brands use it to keep their customers coming back. We did their new branding, and now we're building their entire new website.",
+      soon: true,
+      card: work("card-02-love-loyalty"),
+      href: "https://webstern.co/case-studies/love-loyalty/",
+    },
+    {
+      name: "Erikas Mališauskas",
+      body: "The founder of Kaching came back for a portfolio website: a brand kit, the site and a lot of motion.",
+      soon: true,
+      card: work("card-03-erikas-malisauskas"),
+      href: "https://webstern.co/case-studies/erikas-malisauskas/",
+    },
+    {
       name: "Acquisity",
-      body: "The AI CRM and sales platform behind AI Acquisition. They came for product design. Then came the rebrand, the website and the front end.",
-      pics: ["/gallery/work/acquisity-01-home-page-1920.webp", "/gallery/work/acquisity-04-the-brand-1920.webp", "/gallery/work/acquisity-11-campaign-analytics-1920.webp"],
+      body: "The AI platform behind AI Acquisition. Their clients report $30M+ in revenue. I did the branding, the entire product and the website, then stayed on as a senior front-end developer, growing with their team.",
+      card: work("card-04-acquisity"),
       href: "https://webstern.co/case-studies/acquisity/",
     },
     {
+      name: "Sellify",
+      body: "An AI workspace where ecommerce brands find, make and launch winning ads. I did the branding, the website and a whole new platform look from scratch, then stayed as the lead front-end developer. The product is live; the case study is coming.",
+      card: work("card-05-sellify"),
+      href: "https://webstern.co/case-studies/sellify/",
+    },
+    {
       name: "God of Prompt",
-      body: "A landing page, live in one week. Then they kept us on.",
-      pics: ["/gallery/work/god-of-prompt-02-home-page-1920.webp", "/gallery/work/god-of-prompt-07-njectai-1920.webp", "/gallery/work/god-of-prompt-03-prompt-copilot-1920.webp"],
+      body: "The landing page for their new product, live in one week. They loved it, so we helped relaunch their website.",
+      card: work("card-06-god-of-prompt"),
       href: "https://webstern.co/case-studies/god-of-prompt/",
     },
     {
       name: "Poof",
-      body: "A landing page in under two weeks, then a new logo and product design.",
-      pics: ["/gallery/work/poof-02-landing-page-1920.webp", "/gallery/work/poof-01-home-page-1920.webp", "/gallery/work/poof-04-dashboard-1920.webp"],
+      body: "New branding, a landing page and product design, in under two weeks.",
+      card: work("card-07-poof"),
       href: "https://webstern.co/case-studies/poof/",
-    },
-    {
-      name: "Sellify",
-      body: "Product design and front end for an AI ad workspace. The brand page, the website and light mode first, now the product itself, on a design system of its own.",
-      pics: ["/gallery/work/sellify-01-website-1920.webp"],
     },
     { name: "Sapone", body: "The launch website for a cosmetics brand, with 11,000+ people on the waitlist." },
     { name: "Spinly", body: "A Shopify store, rebuilt with 15 custom sections." },
   ],
-  more: {
-    title: "More from the studio",
-    href: "https://webstern.co/work/",
-    pics: ["/gallery/work/studio-02-sable-1920.webp", "/gallery/work/studio-01-cordon-1920.webp", "/gallery/work/studio-03-quorum-1920.webp", "/gallery/work/studio-05-pipeline-1920.webp"],
+  gallery: {
+    title: "Gallery",
+    line: "Websites, brands and products we've designed. Everything else is on webstern.co.",
+    items: [
+      ...screens("Kaching", ["kaching-01-home", "kaching-02-the-apps", "kaching-09-mcp", "kaching-12-email-app", "kaching-03-integrations"]),
+      ...screens("Acquisity", ["acquisity-13-website", "acquisity-01-home-page", "acquisity-04-the-brand", "acquisity-11-campaign-analytics"]),
+      ...screens("Sellify", ["sellify-01-website"]),
+      ...screens("God of Prompt", ["god-of-prompt-02-home-page", "god-of-prompt-07-njectai", "god-of-prompt-03-prompt-copilot"]),
+      ...screens("Poof", ["poof-02-landing-page", "poof-01-home-page", "poof-04-dashboard"]),
+      ...screens("Webstern", ["studio-02-sable", "studio-01-cordon"]),
+    ],
+    more: { label: "See all our work", href: "https://webstern.co/work/" },
   },
   link: { label: "webstern.co", href: "https://webstern.co/" },
   get: { label: "Visit", href: "https://webstern.co/" },
@@ -328,8 +306,8 @@ export const projects: Partial<Record<AppId, Project>> = {
     story: [
       "Contles was my biggest startup. I ran the company, designed the product and built the whole front end, down to an AI flow that turned one sentence into a campaign.",
       "It started at the ISM Entrepreneurship Club. We went through idea after idea, and the sixth one stuck, when a brand told us it was losing hundreds of hours in DMs with creators. It won 1st place there, and went from idea to public launch in under five months, with no investment.",
-      "The first 40 creators came from one-to-one calls. It grew to around 270 creators and more than 80 brands, with a team of up to six, and the first paying client in June 2026. We got into KickstartLab. Startup Fair rejected us at first, then a spot opened and we had a few days to prepare. We pitched on Shark Tank Lithuania too: it was filmed, then the show was pulled before our episode aired.",
-      "In October 2026 we closed it. Creators came fast, paying brands didn't. I had built the entire software before anyone needed it. What I took from it: sell before you build, win the side that pays first, and pick one clear customer.",
+      "We had more than 100 one-to-one calls, with creators and some of the biggest Lithuanian brands. It grew to 300+ creators, 80+ brands and 2,000+ people on the waitlist, and we closed our first paying clients. Over its lifetime I led a team of more than ten people. We got into KickstartLab, won a subsidy and qualified for the finals. Startup Fair rejected us at first, then a spot opened and we had a few days to prepare. We pitched on Shark Tank Lithuania too: it was filmed, then the show was pulled before our episode aired.",
+      "In October 2026 we closed it. Creators came fast, paying brands didn't. I had built the entire software before anyone needed it. What I took from it: sell before you build, win the side that pays first, and pick one clear customer. No other project has taught me this much.",
     ],
     role: "Founder & CEO",
     years: "Dec 2025 – Oct 2026",
@@ -347,8 +325,9 @@ export const projects: Partial<Record<AppId, Project>> = {
       "/gallery/work/contles-04-wallet-1920.webp",
     ],
     numbers: [
-      { label: "Creators", value: "~270" },
+      { label: "Creators", value: "300+" },
       { label: "Brands", value: "80+" },
+      { label: "Waitlist", value: "2,000+" },
       { label: "ISM club", value: "1st" },
     ],
     link: { label: "contles.com", href: "https://contles.com" },
@@ -360,17 +339,20 @@ export const projects: Partial<Record<AppId, Project>> = {
     name: "Lunor",
     what: "A library of real designs, made to be copied.",
     story: [
-      "Lunor began with me sharing my own designs. People bought them and used loads of them, so it became a proper library: heroes, dashboards, pricing pages, single components. Pick one, open it in Figma, take the code or copy the prompt, and make it yours.",
-      "I designed and built the whole thing: the library, the designer pages, the accounts and the payments. There are more than 360 designs in it now.",
-      "It brought in my first monthly revenue, almost four figures, and I'm reaching for that and more. I still open it myself when I need a reference for a hero.",
+      "Lunor began with me sharing my own designs. People bought them and used loads of them, so it became a proper library: real Figma files from senior designers, animated sections with the full code and the prompt, heroes, dashboards, components, pricing and mobile.",
+      "It's a live full-stack product, designed and engineered by me: the backend, the database, the accounts, the payments and an API for AI agents. There are more than 370 designs in it now, and new ones every week.",
+      "It brought in my first monthly revenue, almost four figures, and I'm reaching for that and more. I still use it for my own client work. Next up is Cortex, its own design model.",
     ],
-    role: "Founder & designer",
+    role: "Founder, designer & full-stack developer",
     years: "Jul 2025 – now",
     status: "Live",
     stack: "Figma, Next.js, Supabase, Stripe",
-    image: "/gallery/work/lunor-01-home-1920.webp",
-    images: ["/gallery/work/lunor-02-library-1920.webp", "/gallery/work/lunor-03-designs-1920.webp"],
-    numbers: [{ label: "Designs", value: "360+" }],
+    image: work("lunor-01-home"),
+    images: [work("lunor-02-library"), work("lunor-03-designs"), work("lunor-04-cortex")],
+    numbers: [
+      { label: "Designs", value: "370+" },
+      { label: "New ones", value: "Weekly" },
+    ],
     link: { label: "lunor.design", href: "https://lunor.design" },
     get: { label: "Visit", href: "https://lunor.design" },
     embeddable: true,
@@ -378,20 +360,21 @@ export const projects: Partial<Record<AppId, Project>> = {
   filzy: {
     id: "filzy",
     name: "Filzy",
-    what: "A free file toolkit that runs in your browser.",
+    what: "Send files of any size, free. Convert and compress them too.",
     story: [
-      "Filzy converts images, video, audio, data and subtitles, many files at once, and compresses video, images and audio to the size you need. It runs in your browser and there's no account to make.",
-      "It started as a file sharing app called Space Send, because I got tired of sending big files. Then it became a full toolkit, for the small file jobs everyone runs into.",
-      "I designed and built it myself. It's a passion project, which is why it's completely free.",
+      "Send files of any size to your friends, anywhere, for free and with no account. They go straight from your device to theirs, on Beam, a transfer engine I built from scratch. Or upload up to 900 MB, and the link stays up for 7 days.",
+      "It also converts images, video, audio, data and subtitles, compresses them to the size you want, and extracts video and audio in the highest quality. As many files at once as you like.",
+      "It's my passion project and a live full-stack product: the design, the backend and all the engineering behind it are mine. It started because I got tired of sending big files, and it's completely free.",
     ],
-    role: "Founder",
+    role: "Founder & full-stack developer",
     years: "Jun 2026 – now",
     status: "Live",
-    stack: "React, Cloudflare Workers",
-    image: "/gallery/work/filzy-01-convert-1920.webp",
-    images: ["/gallery/work/filzy-02-compress-1920.webp", "/gallery/work/filzy-03-extract-1920.webp"],
+    stack: "React, WebRTC, Cloudflare Workers",
+    image: work("filzy-04-send"),
+    images: [work("filzy-05-convert-page"), work("filzy-02-compress"), work("filzy-03-extract")],
     numbers: [
       { label: "Price", value: "Free" },
+      { label: "File size", value: "Any" },
       { label: "Account", value: "None" },
     ],
     link: { label: "filzy.site", href: "https://filzy.site" },
@@ -424,19 +407,35 @@ export const projects: Partial<Record<AppId, Project>> = {
   filzymovie: {
     id: "filzymovie",
     name: "AFilm",
-    what: "A film and series streaming site with a beautiful interface.",
+    what: "Films and series, with a 3D cinema inside.",
     story: [
-      "AFilm is a little project of mine: find a film or a series and watch it, in an interface I'd want to come back to every evening. Made for everyone to enjoy.",
+      "AFilm is a little project of mine: find a film or a series and watch it, in an interface I'd want to come back to every evening. New releases, trailers and scores, and a page for every title.",
+      "Then I built it a theatre: four 3D halls you can fly through. Pick a seat, and the house lights go down.",
     ],
     role: "Founder",
     years: "2026",
     status: "Live",
-    image: "/img/p/afilm-1.webp",
-    images: ["/img/p/afilm-2.webp"],
+    image: work("afilm-03-share-picture"),
+    images: [work("afilm-01-home"), work("afilm-02-catalogue")],
     numbers: [],
     link: { label: "filzy.site/movie", href: "https://filzy.site/movie" },
     get: { label: "Open", href: "https://filzy.site/movie" },
     embeddable: true,
+  },
+  cortex: {
+    id: "cortex",
+    name: "Cortex",
+    what: "The design brain for every agent.",
+    story: [
+      "Cortex is Lunor's own design model. You write one line, and it gives you a finished design, from a social post to a whole product.",
+      "It turns any AI-slop design into a beautiful masterpiece, and it might be the biggest thing I've made yet. It's in progress: early access opens in the first quarter of 2027, and the waitlist is open.",
+    ],
+    role: "Founder",
+    status: "Coming soon",
+    image: work("lunor-04-cortex"),
+    numbers: [{ label: "Early access", value: "Q1 2027" }],
+    link: { label: "lunor.design/cortex", href: "https://lunor.design/cortex" },
+    get: { label: "Join the waitlist", href: "https://lunor.design/cortex" },
   },
   // Lab
   rug: {
@@ -494,15 +493,6 @@ export const projects: Partial<Record<AppId, Project>> = {
     get: { label: "Get", href: "https://github.com/GitFrog1111/OpenWhip", sub: "GitHub" },
     kind: "store",
     footnote: "Built on OpenWhip by GitFrog1111.",
-  },
-};
-
-// Coming soon: a greyed folder with a small popover, nothing to open yet.
-export const comingSoon: Partial<Record<AppId, { name: string; line: string; hint: string }>> = {
-  cortex: {
-    name: "Cortex",
-    line: "A brain for your design. It turns any AI-slop design into a beautiful masterpiece.",
-    hint: "It might be the biggest thing I've made yet.",
   },
 };
 
@@ -646,17 +636,17 @@ export const spec: { label: string; value: string }[] = [
 // photography is his own wording, by his choice.
 export const about = {
   name: "Augustas Armalis",
-  intro: "I design websites and products, and I build them in code. Webstern is my focus now: a studio for SaaS and AI teams whose product is better than their website.",
+  intro: "I design websites, brands and products, and I build them in code. Webstern is my focus now: we make digital products and Shopify apps look like the leader in their market.",
   // a paragraph each
   story: [
     "I started with drawing. Drawing turned into design, and design into a business. I reached six figures on my own. Now there are three of us, and the aim is to do that every year.",
-    "I build things of my own too. Lunor, my design library, brought in my first monthly revenue, almost four figures. Contles took me to the stage of Startup Fair and onto Shark Tank Lithuania, which was filmed, then pulled before our episode aired. We closed Contles in October 2026. I had built all of it before anyone needed it, so now I sell before I build.",
-    "When I'm not working, I'm at the piano or out with a camera. I write songs, and I've written a novel.",
+    "I build things of my own too, more than ten digital products so far. Lunor, my design library, brought in my first monthly revenue, almost four figures. Contles took me to the stage of Startup Fair and onto Shark Tank Lithuania, which was filmed, then pulled before our episode aired. We closed Contles in October 2026. I had built all of it before anyone needed it, so now I sell before I build.",
+    "Outside of business I'm an artist. I write songs, compose, take photos and shoot films, and I've written a novel.",
   ],
   goals: "To build something really big and really good, and to work out how to live a happy, wonderful life.",
   facts: [
     { label: "Based in", value: "Kaunas, Lithuania" },
-    { label: "Does", value: "Websites, products, front end" },
+    { label: "Does", value: "Websites, branding, products, full-stack web" },
     { label: "Studio", value: "Webstern, a team of three" },
     { label: "Freelance", value: "Acquisity, Sellify" },
     { label: "Piano", value: "12+ years" },
@@ -665,7 +655,7 @@ export const about = {
   ],
   tools: [
     { label: "Design", value: "Figma, Framer, design systems, motion" },
-    { label: "Code", value: "TypeScript, React, Next.js, Astro, Three.js" },
+    { label: "Code", value: "TypeScript, React, Next.js, Astro, Three.js, SQL" },
     { label: "Ships on", value: "Cloudflare, Vercel, Supabase" },
     { label: "Music", value: "MuseScore 4, Logic Pro" },
     { label: "Film", value: "Photography, cinematography, drone, video editing" },
@@ -685,23 +675,25 @@ export const resume = {
     { label: "linkedin.com/in/armaugustas", href: "https://www.linkedin.com/in/armaugustas" },
   ],
   summary:
-    "I design websites and products and build them in code, from the first sketch to launch night. I run Webstern, a studio of three for SaaS and AI teams. Alongside it I took a startup, Contles, from an idea to around 270 creators and 80+ brands.",
+    "I design websites, brands and products and build them in code, front end and back end, from the first sketch to launch night. I run Webstern, a team of three for digital products and Shopify apps. I took a startup, Contles, from an idea to 300+ creators and 80+ brands, pitched it on Shark Tank Lithuania and at Startup Fair, and have launched more than ten digital products.",
   sections: [
     {
       title: "Experience",
       rows: [
-        { when: "Dec 2024 – now", title: "Founder & lead design engineer", org: "Webstern", body: "Websites, brands and products for SaaS and AI teams, from the first sketch to live code. Kaching, Acquisity, Sellify, God of Prompt, Poof, Sapone and Spinly. Six figures reached alone, now a team of three.", app: "larpo" },
-        { when: "Aug 2026 – now", title: "Product designer & design engineer", org: "Sellify", body: "Freelance. An AI workspace where ecommerce brands and agencies research, make and launch ads. I design the product, build the front end in the team's own codebase, and made the UI kit and design system it runs on." },
-        { when: "Sep 2025 – now", title: "Senior product designer & design engineer", org: "Acquisity", body: "Freelance. An AI CRM and sales platform: onboarding, CRM, dashboards, billing, the workflow builder and the AI agents. Then the rebrand, the website, and my own designs built in their codebase." },
-        { when: "Dec 2025 – Oct 2026", title: "Founder & CEO", org: "Contles", body: "Brands found creators, briefed them and paid them in one place. Idea to public launch in under five months without investment, around 270 creators and 80+ brands, a team of up to six. I built the whole front end.", app: "contles" },
+        { when: "Dec 2024 – now", title: "Founder & lead design engineer", org: "Webstern", body: "Websites, brands and products for Shopify apps, SaaS and AI teams, from the first sketch to full-stack code and automation. Kaching, Acquisity, Sellify, God of Prompt, Poof and Sapone. Love Loyalty and Erikas Mališauskas's portfolio are next. Six figures reached alone, now a team of three.", app: "larpo" },
+        { when: "Aug 2026 – now", title: "Lead front-end developer & product designer", org: "Sellify", body: "Freelance. An AI workspace where ecommerce brands and agencies research, make and launch ads. New branding, the website and a whole new platform look from scratch, then the front end in the team's own codebase: ad research, the ads manager, AI agent interfaces, the image and video ad creators and the design system." },
+        { when: "Sep 2025 – now", title: "Senior product designer & front-end developer", org: "Acquisity", body: "Freelance. The AI platform behind AI Acquisition: one CRM with AI agents for cold email, sales, workflows and payments. I did the branding, redesigned the entire product and the member platform, made the landing pages and the full website, and build my own designs in their codebase." },
+        { when: "Dec 2025 – Oct 2026", title: "Founder & CEO", org: "Contles", body: "Brands found creators, briefed them and paid them in one place. Idea to public launch in under five months without investment, 300+ creators, 80+ brands, 2,000+ people on the waitlist and the first paying clients. I led a team of 10+ over its lifetime and built the product.", app: "contles" },
       ] as ResumeRow[],
     },
     {
       title: "Products",
       rows: [
-        { when: "Jul 2025 – now", title: "Lunor", org: "Founder & designer", body: "A library of 360+ designs to open in Figma or copy as code. Designed and built alone.", app: "lunor" },
-        { when: "Jun 2026 – now", title: "Filzy", org: "Founder", body: "A free file toolkit in the browser: convert and compress, many files at once, no account.", app: "filzy" },
+        { when: "Jul 2025 – now", title: "Lunor", org: "Founder, designer & full-stack developer", body: "A library of 370+ designs to open in Figma or copy as code. Designed and engineered alone: backend, database, accounts, payments and an API for AI agents.", app: "lunor" },
+        { when: "Jun 2026 – now", title: "Filzy", org: "Founder & full-stack developer", body: "Send files of any size, free, on a transfer engine built from scratch. Convert, compress and extract too, with no account.", app: "filzy" },
+        { when: "2026", title: "AFilm", org: "Founder", body: "Films and series, with four 3D cinema halls to watch them in.", app: "filzymovie" },
         { when: "2026", title: "Capto", org: "Founder", body: "Word-timed captions for short video, on a speech model of my own.", app: "capto" },
+        { when: "Coming 2027", title: "Cortex", org: "Founder", body: "Lunor's own design model: one line in, a finished design out. The waitlist is open.", app: "cortex" },
       ] as ResumeRow[],
     },
     {
@@ -712,19 +704,27 @@ export const resume = {
       ] as ResumeRow[],
     },
     {
+      title: "Community",
+      rows: [
+        { when: "Nov 2025 – now", title: "Member", org: "Jaunųjų Antreprenerių Klubas", body: "A Lithuanian club for young founders, created by Lietuvos Junior Achievement. Every month we meet, hear a founder or an investor tell what worked and what failed, and set our goals." },
+      ] as ResumeRow[],
+    },
+    {
       title: "Honours",
       rows: [
         { when: "2026", title: "1st place", org: "ISM Entrepreneurship Club", body: "Won with Contles." },
-        { when: "2026", title: "Startup Fair", org: "pitched on stage", body: "Rejected at first, then in with a few days to prepare." },
-        { when: "2026", title: "KickstartLab", org: "selected startup", body: "With Contles." },
+        { when: "2026", title: "Startup Fair", org: "pitched on stage", body: "With Contles. Rejected at first, then in with a few days to prepare, in front of my biggest crowd yet." },
+        { when: "2026", title: "KickstartLab", org: "selected startup", body: "Got in with Contles, won a subsidy and qualified for the finals." },
         { when: "2026", title: "Shark Tank Lithuania", org: "picked and filmed", body: "With Contles. The show was pulled before our episode aired." },
       ] as ResumeRow[],
     },
   ],
   skills: [
-    { label: "Design", value: "Web and product design, brand, motion, wireframes, prototypes, design systems" },
-    { label: "Code", value: "TypeScript, React, Next.js, Astro, Tailwind, Motion, Three.js, Swift" },
-    { label: "Ships on", value: "Cloudflare, Vercel, Supabase, Stripe, Sanity, Shopify, Framer" },
+    { label: "Design", value: "Web, product and UI/UX design, design systems, brand identity, logos, landing pages, mobile, wireframes, prototypes, motion, creative direction" },
+    { label: "Engineering", value: "Front end and back end, software architecture, APIs, databases, WebRTC, web performance, SEO, automation, AI agents" },
+    { label: "Code", value: "TypeScript, React, Next.js, Astro, Tailwind, Motion, Three.js, SQL, Swift" },
+    { label: "Tools", value: "Figma, Framer, Cloudflare, Vercel, Supabase, Stripe, Sanity, Shopify, Git" },
+    { label: "Business", value: "Startups, leading a team, pitching, public speaking, sales, product and marketing strategy" },
     { label: "Music", value: "Piano for 12+ years, music school, composing and scoring" },
     { label: "Photo and film", value: "Photography for 8 years, cinematography, drone, video editing" },
     { label: "Languages", value: "Lithuanian (native), English (full professional), French (elementary)" },
@@ -738,17 +738,20 @@ export const timeline: Milestone[] = [
   { when: "Dec 2024", title: "My own studio", body: "Websites and products for clients, on my own. This is where the first six figures came from.", app: "larpo" },
   { when: "Jul 2025", title: "Lunor", body: "My designs, shared. People bought and used loads of them.", app: "lunor" },
   { when: "Sep 2025", title: "Acquisity", body: "They came for product design. Then the rebrand, the website and the front end." },
+  { when: "Nov 2025", title: "Jaunųjų Antreprenerių Klubas", body: "A club for young founders. We meet every month and set our goals." },
   { when: "Dec 2025", title: "Contles begins", body: "Brands and creators in one place. It started at the ISM Entrepreneurship Club, won it, and was public in under five months.", app: "contles", key: true },
   { when: "2026", title: "Contles on stage", body: "Startup Fair, KickstartLab, and Shark Tank Lithuania: filmed, then pulled before our episode aired.", app: "contles" },
   { when: "2026", title: "Capto", body: "Captions for short videos. An evening project that became a product.", app: "capto" },
-  { when: "Jun 2026", title: "Filzy", body: "First a way to send big files, then a free file toolkit.", app: "filzy" },
+  { when: "Jun 2026", title: "Filzy", body: "Files of any size, free, on a transfer engine built from scratch.", app: "filzy" },
   { when: "Aug 2026", title: "The novel, and a first release", body: "Žiemos naktys šviesesnės is finished. Nocturne for Absent Things comes out on Spotify.", app: "novel", key: true },
   { when: "Aug 2026", title: "Webstern goes live", body: "The studio's new site goes live, with a team of three.", app: "larpo", key: true },
-  { when: "Aug 2026", title: "Sellify", body: "Product design and front end for an AI ad workspace." },
+  { when: "Aug 2026", title: "Sellify", body: "New branding, website and platform look for an AI ad workspace, then its lead front-end developer." },
   { when: "Oct 2026", title: "Contles closes", body: "Creators came fast, paying brands didn't. The lesson: sell before you build.", app: "contles" },
   { when: "Oct 2026", title: "Rug and Afterlight", body: "A rug for your desktop, and a second release.", app: "rug" },
   { when: "Autumn 2026", title: "Kaching", body: "A new website for six Shopify apps, in eight weeks, live before Black Friday.", app: "larpo", key: true },
   { when: "Nov 2026", title: "Kiss You", body: "A first song, made with a singer.", app: "records" },
+  { when: "Dec 2026", title: "AFilm", body: "Films and series, with a 3D cinema inside.", app: "filzymovie" },
+  { when: "Dec 2026", title: "Two new websites", body: "Love Loyalty and Erikas Mališauskas's portfolio, in the works at Webstern.", app: "larpo" },
   { when: "Dec 2026", title: "Returning Home", body: "The newest song, out on YouTube.", app: "records", key: true },
 ];
 
@@ -760,10 +763,10 @@ export const notes: Note[] = [
     title: "Now",
     date: "December 2026",
     blocks: [
-      { p: "Webstern is the main thing: websites, brands and products for SaaS and AI teams. Kaching is live." },
-      { p: "Product design and front end at Acquisity and Sellify." },
+      { p: "Webstern is the main thing: websites, brands and products for digital products and Shopify apps. Kaching is live. Love Loyalty and Erikas Mališauskas's portfolio are next." },
+      { p: "Lead front end and product design at Sellify, senior product design and front end at Acquisity." },
       { h: "On the side" },
-      { list: ["Writing songs. Returning Home is the newest.", "Lunor, more than 360 designs and growing.", "Cortex, a brain for design. Soon."] },
+      { list: ["Writing songs. Returning Home is the newest.", "Lunor, more than 370 designs and new ones every week.", "AFilm, now with a 3D cinema inside.", "Cortex, a brain for design. Early access in early 2027."] },
     ],
   },
   {
@@ -832,8 +835,7 @@ export type Media = {
   // films: the first frame and the length
   poster?: string;
   duration?: number;
-  // `line`: the credit as written, where "<by> case study on webstern.co" would not be true
-  credit: { by: string; href: string; site: string; line?: string };
+  credit: { by: string; href: string; site: string };
   // the day it was taken, its size, a 24 px picture shown blurred while it loads, a larger copy fetched only when
   // zoomed in, and a film's small silent loop for its tile
   own?: boolean;
@@ -854,18 +856,6 @@ export const gallery = {
   intro:
     "Photos and a film from the road. I do this out of passion, and there's much more coming: more clips, more photos. What's here is only a tiny part, around 0.01%, of everything I've shot.",
   media: mine,
-  // Design work, one section per client (ids in src/work.json), Kaching first; the first picture of each is the large
-  // one. The rest is on webstern.co.
-  design: [
-    {
-      id: "kaching",
-      items: ["kaching-04-bundles-app", "kaching-08-subscriptions-app", "kaching-10-cart-app", "kaching-15-affiliate", "kaching-01-home", "kaching-06-black-friday-campaign", "kaching-09-mcp", "kaching-02-the-apps", "kaching-03-integrations"],
-    },
-    { id: "acquisity", items: ["acquisity-01-home-page", "acquisity-04-the-brand", "acquisity-11-campaign-analytics", "acquisity-06-my-day", "acquisity-07-website-builder"] },
-    { id: "god-of-prompt", items: ["god-of-prompt-02-home-page", "god-of-prompt-07-njectai", "god-of-prompt-03-prompt-copilot", "god-of-prompt-06-everything-in-one-box", "god-of-prompt-01-home-page"] },
-    { id: "poof", items: ["poof-02-landing-page", "poof-01-home-page", "poof-04-dashboard", "poof-03-bento-cards", "poof-10-call-to-action"] },
-    { id: "studio", items: ["studio-02-sable", "studio-01-cordon", "studio-03-quorum", "sellify-01-website", "studio-05-pipeline"] },
-  ],
 };
 
 // ---------- Contact ----------
@@ -939,20 +929,19 @@ export type FinderItem = {
   ext?: string;
   // artwork in place of an app icon
   art?: string;
-  // drawn as a folder (Lab tools), or greyed with a popover and nothing to open (Coming soon)
+  // drawn as a folder (Lab tools)
   folder?: boolean;
-  soon?: boolean;
 };
 export type PlaceId = "projects" | "games" | "music" | "photos" | "documents";
 const kindOf = (a: AppId) => {
   const p = projects[a];
   if (!p) return "Application";
+  if (p.status === "Coming soon") return p.status;
   if (p.kind === "store") return p.repo ? "Folder, on GitHub" : "Folder";
   return p.link ? "Website" : "Venture";
 };
 const appItem = (a: AppId, kind = kindOf(a)): FinderItem => ({ id: a, name: apps[a].title, kind, app: a });
-const projectItem = (a: AppId): FinderItem =>
-  soonApps.includes(a) ? { id: a, name: apps[a].title, kind: "Coming soon", soon: true, folder: true } : { ...appItem(a), folder: labApps.includes(a) || undefined };
+const projectItem = (a: AppId): FinderItem => ({ ...appItem(a), folder: labApps.includes(a) || undefined });
 export const places: { id: PlaceId; title: string; groups: { title?: string; items: FinderItem[] }[] }[] = [
   { id: "projects", title: "Projects", groups: projectGroups.map((g) => ({ title: g.title, items: g.apps.map(projectItem) })) },
   { id: "games", title: "Games", groups: [{ items: gameApps.map((a) => appItem(a, "Game")) }] },
@@ -964,7 +953,7 @@ export const places: { id: PlaceId; title: string; groups: { title?: string; ite
       { title: "Apps", items: [appItem("records"), appItem("piano")] },
     ],
   },
-  { id: "photos", title: "Photos", groups: [{ items: [appItem("shots", "Album"), appItem("gallery", "Album")] }] },
+  { id: "photos", title: "Photos", groups: [{ items: [appItem("gallery", "Album")] }] },
   {
     id: "documents",
     title: "Documents",

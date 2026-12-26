@@ -1,48 +1,26 @@
 "use client";
 
-// Gallery: his photographs and his film first, and nothing that isn't his. It opens on My travels: a few words from
-// him, then the film as a large tile and his photos after it. Design work is a second, small tab: a few of his
-// studio's best screens, with the way to the rest (webstern.co) and to each case study. Shots opens on that tab.
-// On the Mac the two tabs sit in the toolbar with − and + for the grid's size (a trackpad pinch too) and Quick Look
-// over it (arrows, Space or Esc, a double click to zoom); on the phone they sit at the top of the
-// grid, two fingers pinch it denser or larger, and the viewer swipes, zooms and is pulled down to put away. Every
-// picture blurs up from a tiny copy; the viewer loads its own size with its neighbours, the largest only when zoomed.
+// Gallery: his photographs and his film, and nothing else: a few words from him, then the film as a large tile and his
+// photos after it. (His studio's design work is on the Webstern page.) On the Mac the toolbar has − and + for the
+// grid's size (a trackpad pinch too) and Quick Look opens over it (arrows, Space or Esc, a double click to zoom); on
+// the phone two fingers pinch the grid denser or larger, and the viewer swipes, zooms and is pulled down to put away.
+// Every picture blurs up from a tiny copy; the viewer loads its own size with its neighbours, the largest only when
+// zoomed.
 
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform, type AnimationPlaybackControls } from "motion/react";
 import { flushSync } from "react-dom";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Minus, Play, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { gallery, moreWork, webstern, type Media } from "@/content";
+import { gallery, type Media } from "@/content";
 import { useOS } from "@/store";
 import { useHasKeys } from "../keys";
 import { Sym } from "../symbols";
-import { Btn, M, reducedMotion, Segmented, Toolbar, useChrome, usePhoneBack } from "../ui";
+import { Btn, M, reducedMotion, Toolbar, useChrome, usePhoneBack } from "../ui";
 
-// a screen of his studio's work carries its project's name
-type Item = Media & { work?: boolean; project?: string };
-// My travels: the film first, then the photos, newest first
+type Item = Media;
+// the film first, then the photos, newest first
 const byDate = (a: Item, b: Item) => ((a.date ?? "") < (b.date ?? "") ? 1 : (a.date ?? "") > (b.date ?? "") ? -1 : 0);
-const TRAVELS: Item[] = [...gallery.media.filter((m) => m.kind === "video").sort(byDate), ...gallery.media.filter((m) => m.kind === "photo").sort(byDate)];
-// Design work: the few screens chosen in content.ts, from the case studies
-const workById = new Map([
-  ...webstern.projects.flatMap((p) => p.items.map((m): [string, Item] => [m.id, { ...m, work: true, project: p.title }])),
-  ...moreWork.map((m): [string, Item] => [m.id, { ...m, work: true, project: m.title.replace(/,.*/, "") }]),
-]);
-const SECTIONS = gallery.design.map((d) => {
-  const p = webstern.projects.find((x) => x.id === d.id);
-  return {
-    id: d.id,
-    title: p?.title ?? "More from the studio",
-    line: p?.line ?? "Sellify's website, and more designs from webstern.co.",
-    href: p?.href ?? webstern.href,
-    cta: p ? "Case study" : "View more work",
-    items: d.items.map((id) => workById.get(id)).filter((m): m is Item => !!m),
-  };
-});
-// (one list in the viewer: it runs on from one client to the next)
-const DESIGN: Item[] = SECTIONS.flatMap((s) => s.items);
-type Tab = "travels" | "design";
-const TITLES: Record<Tab, string> = { travels: "My travels", design: "Design work" };
+const ITEMS: Item[] = [...gallery.media.filter((m) => m.kind === "video").sort(byDate), ...gallery.media.filter((m) => m.kind === "photo").sort(byDate)];
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 // a tiny copy of the same picture, shown blurred while the full one loads (24 px, inline)
@@ -50,10 +28,10 @@ const lowRes = (m: Item) => m.placeholder ?? m.poster;
 const dayOf = (iso?: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "");
 
 // how dense the grid is: the phone in columns (a pinch steps through them), the Mac in the smallest a tile may be
-const PHONE_COLS = { square: [1, 3, 5], wide: [1, 2, 3] };
+const PHONE_COLS = [1, 3, 5];
 const MAC_SIZES = [96, 140, 200, 300];
 
-function Tile({ m, onOpen, wide, feature, tiny }: { m: Item; onOpen: (el: HTMLElement) => void; wide?: boolean; feature?: boolean; tiny?: boolean }) {
+function Tile({ m, onOpen, feature, tiny }: { m: Item; onOpen: (el: HTMLElement) => void; feature?: boolean; tiny?: boolean }) {
   return (
     <button
       type="button"
@@ -61,11 +39,11 @@ function Tile({ m, onOpen, wide, feature, tiny }: { m: Item; onOpen: (el: HTMLEl
       data-mid={m.id}
       data-date={m.date}
       aria-label={m.kind === "video" ? `${m.title}, film, ${clock(m.duration ?? 0)}` : m.title}
-      className={`group block ${tiny ? "media-xs" : "media-s"} bg-[var(--fill-2)] bg-cover bg-center outline-none focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${wide ? "aspect-[16/10] w-full" : "aspect-square"} ${feature ? `col-span-2 row-span-2 ${wide ? "min-h-full" : ""}` : ""} ${lowRes(m) ? "" : "skeleton"}`}
+      className={`group block ${tiny ? "media-xs" : "media-s"} bg-[var(--fill-2)] bg-cover bg-center outline-none focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[var(--accent)] aspect-square ${feature ? "col-span-2 row-span-2" : ""} ${lowRes(m) ? "" : "skeleton"}`}
       // the tile is the tiny copy, blurred by the scale-up, until the picture is in: nothing jumps when it arrives
       style={m.placeholder ? { backgroundImage: `url(${m.placeholder})` } : undefined}
     >
-      {m.kind === "video" ? <TilePreview m={m} /> : <TileImage src={m.thumb} large={feature && wide ? m.src : undefined} top={wide} />}
+      {m.kind === "video" ? <TilePreview m={m} /> : <TileImage src={m.thumb} />}
       {m.kind === "video" && (
         <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-gradient-to-t from-black/50 to-transparent px-3 pb-2.5 pt-6 text-[11px] font-semibold tabular-nums text-white">
           {feature && <span className="mr-auto truncate pr-2 text-left text-[13px] font-semibold">{m.title}</span>}
@@ -78,12 +56,11 @@ function Tile({ m, onOpen, wide, feature, tiny }: { m: Item; onOpen: (el: HTMLEl
 }
 
 // a picture fades in once it has arrived instead of drawing in strips
-// (`large`: the copy for a tile twice the size; `top`: a screen keeps its top edge)
-function TileImage({ src, large, top }: { src: string; large?: string; top?: boolean }) {
+function TileImage({ src }: { src: string }) {
   const [on, setOn] = useState(false);
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} srcSet={large ? `${src} 800w, ${large} 1920w` : undefined} sizes={large ? "(max-width: 767px) 100vw, 50vw" : undefined} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setOn(true)} ref={(el) => void (el?.complete && el.naturalWidth && !on && setOn(true))} className={`absolute inset-0 h-full w-full object-cover ${top ? "object-top" : ""} transition-[opacity,filter] duration-300 hov:group-hover:brightness-[1.06] ${on ? "opacity-100" : "opacity-0"}`} />
+    <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setOn(true)} ref={(el) => void (el?.complete && el.naturalWidth && !on && setOn(true))} className={`absolute inset-0 h-full w-full object-cover transition-[opacity,filter] duration-300 hov:group-hover:brightness-[1.06] ${on ? "opacity-100" : "opacity-0"}`} />
   );
 }
 
@@ -105,17 +82,17 @@ function TilePreview({ m }: { m: Item }) {
 }
 
 // The grid, rounded tiles with even gaps: the phone in columns, the Mac in tiles of at least a size
-function Grid({ items, open, wide, cols, size }: { items: Item[]; open: (i: number, el: HTMLElement) => void; wide?: boolean; cols?: number; size?: number }) {
+function Grid({ items, open, cols, size }: { items: Item[]; open: (i: number, el: HTMLElement) => void; cols?: number; size?: number }) {
   const many = cols ? cols >= 3 : true;
-  const tiny = !wide && ((cols ?? 0) >= 5 || size === MAC_SIZES[0]);
+  const tiny = (cols ?? 0) >= 5 || size === MAC_SIZES[0];
   return (
     <div
-      style={{ gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${wide ? Math.round((size ?? 140) * 1.6) : size}px, 1fr))` }}
+      style={{ gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${size}px, 1fr))` }}
       className={`grid grid-flow-dense ${tiny ? "gap-1.5" : cols ? "gap-2" : "gap-2.5"}`}
     >
       {items.map((m, i) => (
-        // his own film, and the first screen of each client, are large tiles where there is room for one
-        <Tile key={m.id} m={m} wide={wide} tiny={tiny} feature={wide ? i === 0 && cols !== 1 : many && m.own && m.kind === "video"} onOpen={(el) => open(i, el)} />
+        // his own film is a large tile where there is room for one
+        <Tile key={m.id} m={m} tiny={tiny} feature={many && m.own && m.kind === "video"} onOpen={(el) => open(i, el)} />
       ))}
     </div>
   );
@@ -186,7 +163,7 @@ const GAP = 16;
 // The viewer: the picture in view with its neighbours either side, on one strip that follows the finger. Let go
 // past a quarter of the width (or with a flick) and the next one slides in; a pull down puts it away. The strip
 // can be caught again while it is still moving.
-function Viewer({ list, index, setIndex, close: put, label, originOf }: { list: Item[]; index: number; setIndex: (i: number) => void; close: () => void; label?: string; originOf: (id: string) => { x: number; y: number } | null }) {
+function Viewer({ list, index, setIndex, close: put, originOf }: { list: Item[]; index: number; setIndex: (i: number) => void; close: () => void; originOf: (id: string) => { x: number; y: number } | null }) {
   const { compact } = useChrome();
   // it grows out of the tile it was opened from, and shrinks back into the tile of the one in view when put away
   const [origin, setOrigin] = useState(() => originOf(list[index].id));
@@ -435,7 +412,7 @@ function Viewer({ list, index, setIndex, close: put, label, originOf }: { list: 
         <Btn variant="glass-dark" capsule iconOnly size="md" label="Close" onClick={close} icon={<Sym icon={X} size={17} weight="semibold" />} className={`!h-10 !w-10 ${compact ? "" : "order-last"}`} />
         <div className="min-w-0 flex-1 text-center">
           <div className="truncate text-[15px] font-semibold">{m.title}</div>
-          {many && <div className="text-[12px] tabular-nums text-white/55">{label ? `${label} · ${index + 1} of ${list.length}` : `${index + 1} of ${list.length}`}</div>}
+          {many && <div className="text-[12px] tabular-nums text-white/55">{`${index + 1} of ${list.length}`}</div>}
         </div>
         <span className="w-10" />
       </motion.div>
@@ -477,12 +454,6 @@ function Viewer({ list, index, setIndex, close: put, label, originOf }: { list: 
         {m.own ? (
           // his own: the day it was taken
           <span className="tabular-nums text-white/70">{dayOf(m.date)}</span>
-        ) : m.work ? (
-          // his studio's: the project's case study
-          <a href={m.credit.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-white/75 hover:text-white">
-            {m.credit.line ?? `${m.credit.by} case study on webstern.co`}
-            <Sym icon={ArrowUpRight} size={11} weight="medium" />
-          </a>
         ) : (
           <>
             {m.kind === "video" ? "Film" : "Photo"} by{" "}
@@ -522,26 +493,23 @@ function usePinchSteps(step: (dir: 1 | -1, x: number, y: number) => void) {
   };
 }
 
-type View = { list: Item[]; index: number; label: string };
 type From = { k: number; x: string; y: string } | null;
 
-export function Photos({ start = "travels" }: { start?: Tab }) {
+export function Gallery() {
   const { compact } = useChrome();
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<Tab>(start);
-  const [view, setView] = useState<View | null>(null);
-  const wide = tab === "design";
+  const [view, setView] = useState<number | null>(null);
 
   // density: a step along the phone's columns or the Mac's tile sizes; the change grows in from where it was made
-  const [steps, setSteps] = useState({ square: 1, wide: 1, mac: 1 });
+  const [steps, setSteps] = useState({ phone: 1, mac: 1 });
   const [from, setFrom] = useState<From>(null);
-  const cols = compact ? PHONE_COLS[wide ? "wide" : "square"][wide ? steps.wide : steps.square] : undefined;
+  const cols = compact ? PHONE_COLS[steps.phone] : undefined;
   const size = compact ? undefined : MAC_SIZES[steps.mac];
   const change = useCallback(
     (dir: 1 | -1, x?: number, y?: number) => {
-      const key = compact ? (wide ? "wide" : "square") : "mac";
-      const scale = compact ? PHONE_COLS[wide ? "wide" : "square"] : MAC_SIZES;
+      const key = compact ? "phone" : "mac";
+      const scale = compact ? PHONE_COLS : MAC_SIZES;
       setSteps((s) => {
         // the phone's columns run from large to small: spreading the fingers is a step back along them
         const next = compact ? s[key] - dir : s[key] + dir;
@@ -558,7 +526,7 @@ export function Photos({ start = "travels" }: { start?: Tab }) {
         return { ...s, [key]: next };
       });
     },
-    [compact, wide],
+    [compact],
   );
   const pinch = usePinchSteps((dir, x, y) => change(dir, x, y));
   // the Mac: a pinch on the trackpad (a wheel with Ctrl) or ⌘ with the wheel changes the size too
@@ -578,13 +546,6 @@ export function Photos({ start = "travels" }: { start?: Tab }) {
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [compact, change]);
-  // the other tab starts at its top
-  useEffect(() => {
-    const el = compact ? root.current?.closest(".overflow-y-auto") : scroller.current;
-    el?.scrollTo({ top: 0 });
-    setFrom(null);
-  }, [compact, tab]);
-
   // the viewer grows out of the tile it was opened from and goes back into the one it shows when put away
   const originOf = useCallback(
     (id: string) => {
@@ -599,90 +560,34 @@ export function Photos({ start = "travels" }: { start?: Tab }) {
     },
     [compact],
   );
-  const openAt = (list: Item[], label: string) => (i: number) => setView({ list, index: i, label });
 
   const pad = compact ? "px-4" : "px-5";
-  const lede = `max-w-[60ch] text-ink-2 [text-wrap:pretty] ${compact ? "t-sub" : "m-body"}`;
-  const link = (href: string, label: string, primary = false) => (
-    <Btn key={href} size={compact ? "lg" : "sm"} variant={primary ? "prominent" : "bordered"} href={href} label={label} className="shrink-0" icon={<Sym icon={ArrowUpRight} size={compact ? 16 : 12} weight="semibold" />}>
-      {label}
-    </Btn>
-  );
-
-  // My travels: a few words from him, then the film and the photos
-  const travels = (
-    <div className="pb-8">
-      <p className={`${pad} ${lede} pb-4 ${compact ? "pt-2" : "pt-4"}`}>{gallery.intro}</p>
-      <div className={pad}>
-        <Grid items={TRAVELS} cols={cols} size={size} open={openAt(TRAVELS, TITLES.travels)} />
-      </div>
-    </div>
-  );
-  // Design work: a section for each client, Kaching first, each with the way to its whole story
-  const design = (
-    <div className={`${pad} pb-10`}>
-      <div className={`flex gap-x-6 gap-y-3 ${compact ? "flex-col items-start pt-2" : "items-center justify-between pt-4"}`}>
-        <p className={lede}>Websites, brands and products from {webstern.name}, my studio. The whole story of each project is on webstern.co.</p>
-        {link(webstern.href, "View more work", true)}
-      </div>
-      {SECTIONS.map((s) => {
-        const at = DESIGN.indexOf(s.items[0]);
-        return (
-          <section key={s.id} className={compact ? "pt-8" : "pt-9"} aria-label={s.title}>
-            <div className="mb-3 flex items-end justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="text-[20px] font-bold leading-tight tracking-[-0.02em] text-ink">{s.title}</h2>
-                <p className="t-sub mt-0.5 text-[var(--label-2)] [text-wrap:pretty]">{s.line}</p>
-              </div>
-              <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`${s.title}, ${s.cta.toLowerCase()}`} className={`press t-sub inline-flex shrink-0 items-center gap-0.5 rounded-[6px] text-[var(--accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--accent)] ${compact ? "min-h-[44px]" : ""}`}>
-                {s.cta}
-                <Sym icon={ArrowUpRight} size={13} weight="medium" />
-              </a>
-            </div>
-            <Grid items={s.items} wide cols={cols} size={size} open={(i) => openAt(DESIGN, TITLES.design)(at + i)} />
-          </section>
-        );
-      })}
-    </div>
-  );
-  const tabs = (
-    <Segmented
-      id="photos-tab"
-      value={tab}
-      onChange={setTab}
-      options={[
-        { value: "travels", label: TITLES.travels },
-        { value: "design", label: TITLES.design },
-      ]}
-    />
-  );
   const viewer = (
     <AnimatePresence>
-      {view && <Viewer key="viewer" list={view.list} index={view.index} label={view.label} originOf={originOf} setIndex={(i) => setView((v) => (v ? { ...v, index: i } : v))} close={() => setView(null)} />}
+      {view !== null && <Viewer key="viewer" list={ITEMS} index={view} originOf={originOf} setIndex={setView} close={() => setView(null)} />}
     </AnimatePresence>
   );
   const screen = (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: M.out }} transition={M.fade}>
-        <Dense k={`${cols ?? size}`} from={from}>
-          {tab === "travels" ? travels : design}
-        </Dense>
-      </motion.div>
-    </AnimatePresence>
+    <Dense k={`${cols ?? size}`} from={from}>
+      <div className="pb-8">
+        <p className={`${pad} max-w-[60ch] pb-4 text-ink-2 [text-wrap:pretty] ${compact ? "t-sub pt-2" : "m-body pt-4"}`}>{gallery.intro}</p>
+        <div className={pad}>
+          <Grid items={ITEMS} cols={cols} size={size} open={setView} />
+        </div>
+      </div>
+    </Dense>
   );
 
   if (compact)
     return (
       <div ref={root} className="relative overflow-x-clip" {...pinch}>
-        <div className="px-4 pb-1">{tabs}</div>
         {screen}
         {viewer}
       </div>
     );
   return (
     <div ref={root} className="relative flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <Toolbar title={TITLES[tab]}>
-        {tabs}
+      <Toolbar title="My photos">
         <div className="flex items-center">
           <Btn variant="plain" size="sm" iconOnly label="Smaller" disabled={steps.mac === 0} onClick={() => change(-1)} icon={<Sym icon={Minus} size={14} weight="semibold" />} />
           <Btn variant="plain" size="sm" iconOnly label="Larger" disabled={steps.mac === MAC_SIZES.length - 1} onClick={() => change(1)} icon={<Sym icon={Plus} size={14} weight="semibold" />} />
@@ -703,11 +608,4 @@ function Dense({ k, from, children }: { k: string; from: From; children: React.R
       {children}
     </motion.div>
   );
-}
-
-export function Gallery() {
-  return <Photos start="travels" />;
-}
-export function Shots() {
-  return <Photos start="design" />;
 }

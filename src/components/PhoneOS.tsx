@@ -3,7 +3,7 @@
 import { AnimatePresence, animate, motion, useMotionValue, useScroll, useTransform, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { flushSync } from "react-dom";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { apps, dockApps, gallery, gameApps, mainWork, playableTracks, projectApps, projectGroups, projects, sharedApps, shots, timeline, tracks, type AppId } from "@/content";
+import { apps, dockApps, gallery, gameApps, mainWork, playableTracks, projectApps, projectGroups, projects, sharedApps, timeline, tracks, type AppId } from "@/content";
 import { flightMusicPrime } from "@/lib/flightMusic";
 import { handoff } from "@/lib/handoff";
 import { lastShots, ShotView, takeShot, type Shot } from "./phoneShots";

@@ -24,6 +24,7 @@ const eyebrowOf = (id: AppId, p: Project) => {
   const g = projectGroups.find((x) => x.apps.includes(id))?.id;
   if (g === "now") return "Working on now";
   if (g === "lab") return "From the Lab";
+  if (g === "soon") return "Coming soon";
   return p.status === "Closed" ? "Venture, closed" : "Venture";
 };
 const isTall = (src: string) => /phone/.test(src);
@@ -53,107 +54,76 @@ function Pic({ src, name, className, eager }: { src: string; name: string; class
   );
 }
 
-// A studio's clients: those with pictures first, each with what was done for it and its screens (the first large, two
-// beside it), then every other client in a row of text. A client with a case study links to it.
-function Clients({ list, more, look }: { list: NonNullable<Project["clients"]>; more: Project["more"]; look: (src: string) => void }) {
+// A studio's clients: those with a case study first, each with its share picture (the first across the whole width, the
+// rest two to a row) that opens it on webstern.co, then every other client in a row of text.
+function Clients({ list }: { list: NonNullable<Project["clients"]> }) {
   const { compact } = useChrome();
   const openLink = useOpenLink();
-  const shown = list.filter((c) => c.pics);
-  const rows = list.filter((c) => !c.pics);
-  const shot = (src: string, name: string, className = "", large = false, alone = false) => (
-    <button
-      type="button"
-      key={src}
-      onClick={() => look(src)}
-      aria-label={`${name}, a picture`}
-      className={`press lift media-s block w-full bg-[var(--fill-2)] bg-cover bg-center ${className}`}
-      style={blurOf(src)}
-    >
-      <Pic src={large ? src : (copiesOf(src)?.grid ?? src)} name={name} className={`h-full ${alone ? "aspect-[16/9]" : "aspect-[16/10]"}`} />
-    </button>
-  );
-  const link = (label: string, href: string, aria: string) => (
-    <button type="button" onClick={() => openLink(href)} aria-label={aria} className={`press t-sub inline-flex shrink-0 items-center gap-0.5 text-[var(--accent-text)] ${compact ? "-my-3 min-h-[44px]" : ""}`}>
-      {label}
-      <Sym icon={ArrowUpRight} size={13} weight="medium" />
-    </button>
-  );
+  const cards = list.filter((c) => c.card);
+  const rows = list.filter((c) => !c.card);
   return (
     <section className={`${compact ? "px-5" : "px-10 @max-[559px]:px-6"} pt-8`}>
       <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">Client work</h2>
-      <div className={compact ? "mt-4 space-y-10" : "mt-4 space-y-11"}>
-        {shown.map((c) => {
-          const [first, ...rest] = c.pics!;
-          const words = (
-            <div className="min-w-0">
-              <div className="flex items-baseline justify-between gap-4">
-                <h3 className={`text-ink ${compact ? "t-headline" : "text-[16px] font-semibold tracking-[-0.01em]"}`}>{c.name}</h3>
-                {c.href && link("Case study", c.href, `${c.name}, case study`)}
-              </div>
-              <p className="t-sub mt-1 max-w-[62ch] text-[var(--label-2)] [text-wrap:pretty]">{c.body}</p>
+      <ul className={`mt-4 grid gap-x-5 gap-y-8 ${compact ? "grid-cols-1" : "grid-cols-2 @max-[559px]:grid-cols-1"}`}>
+        {cards.map((c, i) => {
+          const status = c.soon ? "Case study coming soon" : "Case study";
+          return (
+            <li key={c.name} className={i ? "" : "col-span-full"}>
+              <button type="button" onClick={() => c.href && openLink(c.href)} aria-label={`${c.name}, ${status.toLowerCase()}`} className="group block w-full text-left outline-none">
+                <span className="press lift media-s block w-full bg-[var(--fill-2)] bg-cover bg-center group-focus-visible:ring-[3px] group-focus-visible:ring-[var(--accent)]" style={blurOf(c.card!)}>
+                  <Pic src={i ? (copiesOf(c.card!)?.grid ?? c.card!) : c.card!} name={c.name} className="aspect-[1200/630]" />
+                </span>
+                <span className="mt-3 flex items-baseline justify-between gap-4">
+                  <span className={`text-ink ${compact ? "t-headline" : "text-[16px] font-semibold tracking-[-0.01em]"}`}>{c.name}</span>
+                  <span className={`t-sub inline-flex shrink-0 items-center gap-0.5 ${c.soon ? "text-[var(--label-2)]" : "text-[var(--accent-text)]"}`}>
+                    {c.soon ? "Coming soon" : "Case study"}
+                    {!c.soon && <Sym icon={ArrowUpRight} size={13} weight="medium" />}
+                  </span>
+                </span>
+                <span className="t-sub mt-1 block max-w-[62ch] text-[var(--label-2)] [text-wrap:pretty]">{c.body}</span>
+              </button>
               {c.quote && (
                 <p className="t-sub mt-2.5 border-l-2 border-[var(--separator-opaque)] pl-3 text-ink [text-wrap:pretty]">
                   &ldquo;{c.quote.text}&rdquo;
                   <span className="t-foot mt-0.5 block text-[var(--label-2)]">{c.quote.by}</span>
                 </p>
               )}
-            </div>
-          );
-          // one picture: beside its words where there is room
-          if (!rest.length)
-            return (
-              <div key={c.name} className={`grid items-center gap-x-6 gap-y-3 ${compact ? "" : "grid-cols-2 @max-[559px]:grid-cols-1"}`}>
-                {words}
-                {shot(first, c.name, "", false, true)}
-              </div>
-            );
-          return (
-            <div key={c.name}>
-              {words}
-              <div className="mt-3.5 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 @min-[560px]:grid-cols-[repeat(3,minmax(0,1fr))]">
-                {shot(first, c.name, "col-span-2 @min-[560px]:row-span-2", true)}
-                {rest.map((src) => shot(src, c.name))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <ul className="mt-9">
-        {rows.map((c) => {
-          const inner = (
-            <>
-              <span className={`t-sub shrink-0 font-semibold text-ink ${compact ? "" : "w-[132px] @max-[559px]:w-auto"}`}>
-                {c.name}
-                {c.soon && <span className="t-foot block font-normal text-[var(--label-2)]">Coming soon</span>}
-              </span>
-              <span className="t-sub min-w-0 flex-1 text-[var(--label-2)] [text-wrap:pretty]">{c.body}</span>
-              {/* the arrow's column is kept in every row, so the lines all break at the same width */}
-              <span className="absolute right-0 top-3 text-[var(--accent-text)]">{c.href && <Sym icon={ArrowUpRight} size={14} weight="medium" />}</span>
-            </>
-          );
-          const row = `relative flex w-full gap-x-5 gap-y-0.5 py-3 pr-7 text-left ${compact ? "flex-col" : "@max-[559px]:flex-col"}`;
-          return (
-            <li key={c.name} className="shadow-[inset_0_0.5px_0_var(--separator-opaque)]">
-              {c.href ? (
-                <button type="button" onClick={() => openLink(c.href!)} aria-label={`${c.name}, case study`} className={`press ${row}`}>
-                  {inner}
-                </button>
-              ) : (
-                <div className={row}>{inner}</div>
-              )}
             </li>
           );
         })}
       </ul>
-      {more && (
-        <div className="mt-9">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">{more.title}</h2>
-            {link("View more", more.href, `${more.title} on webstern.co`)}
-          </div>
-          <div className="mt-3.5 grid grid-cols-2 gap-2.5 @min-[560px]:grid-cols-4">{more.pics.map((src) => shot(src, more.title))}</div>
-        </div>
+      {rows.length > 0 && (
+        <ul className="mt-9">
+          {rows.map((c) => (
+            <li key={c.name} className={`flex gap-x-5 gap-y-0.5 py-3 shadow-[inset_0_0.5px_0_var(--separator-opaque)] ${compact ? "flex-col" : "@max-[559px]:flex-col"}`}>
+              <span className={`t-sub shrink-0 font-semibold text-ink ${compact ? "" : "w-[132px] @max-[559px]:w-auto"}`}>{c.name}</span>
+              <span className="t-sub min-w-0 flex-1 text-[var(--label-2)] [text-wrap:pretty]">{c.body}</span>
+            </li>
+          ))}
+        </ul>
       )}
+    </section>
+  );
+}
+
+// The studio's screens, all the same size in a grid; any opens in Quick Look, and the button leads to the rest.
+function Screens({ g, look }: { g: NonNullable<Project["gallery"]>; look: (src: string) => void }) {
+  const { compact } = useChrome();
+  const openLink = useOpenLink();
+  return (
+    <section className={`${compact ? "px-5" : "px-10 @max-[559px]:px-6"} pt-10`} aria-label={g.title}>
+      <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">{g.title}</h2>
+      <p className="t-sub mt-0.5 text-[var(--label-2)] [text-wrap:pretty]">{g.line}</p>
+      <div className={`mt-3.5 grid gap-2.5 ${compact ? "grid-cols-2" : "grid-cols-3 @max-[559px]:grid-cols-2"}`}>
+        {g.items.map((x) => (
+          <button type="button" key={x.src} onClick={() => look(x.src)} aria-label={`${x.name}, a picture`} className="press lift media-s block w-full bg-[var(--fill-2)] bg-cover bg-center" style={blurOf(x.src)}>
+            <Pic src={copiesOf(x.src)?.grid ?? x.src} name={x.name} className="aspect-[16/10]" />
+          </button>
+        ))}
+      </div>
+      <Btn size={compact ? "lg" : "md"} variant="bordered" onClick={() => openLink(g.more.href)} icon={<Sym icon={ArrowUpRight} size={compact ? 16 : 13} weight="semibold" />} className="mt-5">
+        {g.more.label}
+      </Btn>
     </section>
   );
 }
@@ -162,8 +132,8 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
   const { compact } = useChrome();
   const openLink = useOpenLink();
   const pics = [p.image, ...(p.images ?? [])].filter((x): x is string => !!x);
-  // everything Quick Look can step through: the pictures at the top, then each client's, then the rest
-  const all = [...pics.map((src) => ({ src, name: p.name })), ...(p.clients ?? []).flatMap((c) => (c.pics ?? []).map((src) => ({ src, name: c.name }))), ...(p.more?.pics ?? []).map((src) => ({ src, name: p.name }))];
+  // everything Quick Look can step through: the pictures at the top, then the gallery
+  const all = [...pics.map((src) => ({ src, name: p.name })), ...(p.gallery?.items ?? [])];
   const [look, setLook] = useState<number | null>(null);
   // one picture or film by itself takes the whole width
   const alone = pics.length + (p.video ? 1 : 0) === 1;
@@ -272,7 +242,8 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
           </div>
         </section>
       )}
-      {p.clients && <Clients list={p.clients} more={p.more} look={(src) => setLook(all.findIndex((x) => x.src === src))} />}
+      {p.clients && <Clients list={p.clients} />}
+      {p.gallery && <Screens g={p.gallery} look={(src) => setLook(all.findIndex((x) => x.src === src))} />}
       {p.repo && <RepoFiles repo={p.repo} />}
       {info.length > 0 && (
         <section className={`${pad} pt-8`}>

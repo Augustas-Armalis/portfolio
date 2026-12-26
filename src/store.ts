@@ -70,7 +70,7 @@ type OS = {
   // a dark hero sits under the phone status bar: its text turns white
   heroDark: boolean;
   setHeroDark: (on: boolean) => void;
-  // image files dropped onto the desktop (from Shots, Gallery, project previews)
+  // image files dropped onto the desktop (from Gallery, project previews)
   files: { id: string; name: string; src: string }[];
   addFile: (f: { name: string; src: string }) => string;
   // full-screen overlays on the desktop: the Apps grid and the window overview
