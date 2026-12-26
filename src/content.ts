@@ -179,21 +179,23 @@ export type Project = {
   repo?: string;
   // a line under the facts, e.g. a credit
   footnote?: string;
-  // a studio's clients, each with what was done for it: a picture card for those with one, then a row for every client
-  clients?: { name: string; body: string; soon?: boolean; quote?: { text: string; by: string }; cover?: string; href?: string }[];
+  // a studio's clients, each with what was done for it: those with pictures show them, the rest are a row of text each
+  clients?: { name: string; body: string; soon?: boolean; quote?: { text: string; by: string }; pics?: string[]; href?: string }[];
+  // more of its designs, a row of small pictures at the end
+  more?: { title: string; pics: string[]; href: string };
 };
 
 // His studio's latest work, from webstern.co: each case study's own pictures (captured from the site and made with
-// `npm run media -- <folder> --set=work` into public/gallery/work, listed in src/work.json), in the site's order. The
-// line under each is the site's own tags for the project.
+// `npm run media -- <folder> --set=work` into public/gallery/work, listed in src/work.json), Kaching first.
+// `line`: what was done, in a few words.
 export const webstern = {
   name: "Webstern",
   href: "https://webstern.co/work/",
   projects: [
-    { id: "kaching", title: "Kaching", tags: "Full website, design, branding, motion, development, custom, Shopify plugin", href: "https://webstern.co/case-studies/kaching/" },
-    { id: "acquisity", title: "Acquisity", tags: "Product design, website, landing, branding, custom, AI SaaS", href: "https://webstern.co/case-studies/acquisity/" },
-    { id: "poof", title: "Poof", tags: "Landing page, product design, branding, motion, custom, fintech", href: "https://webstern.co/case-studies/poof/" },
-    { id: "god-of-prompt", title: "God of Prompt", tags: "Landing page, website, branding, custom, AI", href: "https://webstern.co/case-studies/god-of-prompt/" },
+    { id: "kaching", title: "Kaching", line: "A website for six Shopify apps, each with its own page and color.", href: "https://webstern.co/case-studies/kaching/" },
+    { id: "acquisity", title: "Acquisity", line: "Product design first, then the rebrand, the website and the front end.", href: "https://webstern.co/case-studies/acquisity/" },
+    { id: "god-of-prompt", title: "God of Prompt", line: "A landing page, live in one week. Then they kept us on.", href: "https://webstern.co/case-studies/god-of-prompt/" },
+    { id: "poof", title: "Poof", line: "A landing page, then a new logo and product design.", href: "https://webstern.co/case-studies/poof/" },
   ].map((p) => ({
     ...p,
     items: workMedia.photos
@@ -262,18 +264,14 @@ const larpo: Project = {
   years: "Dec 2024 – now",
   status: "Open",
   stack: "Figma, Framer, Next.js, Astro, Sanity",
-  // its best work (the media pipeline's viewer copies; the page finds their smaller ones): the case studies first, then
-  // Sellify's website and three designs from webstern.co/work
-  image: "/gallery/work/poof-02-landing-page-1920.webp",
+  // Kaching first, one page for each of its apps and colors; the other clients' pictures are with their stories below
+  // (the media pipeline's viewer copies; the page finds their smaller ones)
+  image: "/gallery/work/kaching-04-bundles-app-1920.webp",
   images: [
-    "/gallery/work/kaching-04-bundles-app-1920.webp",
-    "/gallery/work/acquisity-01-home-page-1920.webp",
-    "/gallery/work/god-of-prompt-02-home-page-1920.webp",
-    "/gallery/work/kaching-01-home-1920.webp",
-    "/gallery/work/sellify-01-website-1920.webp",
-    "/gallery/work/studio-01-cordon-1920.webp",
-    "/gallery/work/studio-02-sable-1920.webp",
-    "/gallery/work/studio-03-quorum-1920.webp",
+    "/gallery/work/kaching-08-subscriptions-app-1920.webp",
+    "/gallery/work/kaching-10-cart-app-1920.webp",
+    "/gallery/work/kaching-15-affiliate-1920.webp",
+    "/gallery/work/kaching-06-black-friday-campaign-1920.webp",
   ],
   numbers: [
     { label: "Revenue", value: "6 figures" },
@@ -285,21 +283,40 @@ const larpo: Project = {
       name: "Kaching",
       body: "A new website for six Shopify apps, installed by 120,000+ merchants. Every app has its own page, and their team runs the CMS without us. Eight weeks, live before Black Friday.",
       quote: { text: "Finally, Kaching Appz has a website I'm honestly proud of.", by: "Erikas Mališauskas, CEO" },
-      cover: "/gallery/work/kaching-16-case-study-1920.webp",
+      pics: ["/gallery/work/kaching-01-home-1920.webp", "/gallery/work/kaching-09-mcp-1920.webp", "/gallery/work/kaching-02-the-apps-1920.webp"],
       href: "https://webstern.co/case-studies/kaching/",
     },
     {
       name: "Acquisity",
       body: "The AI CRM and sales platform behind AI Acquisition. They came for product design. Then came the rebrand, the website and the front end.",
-      cover: "/gallery/work/acquisity-12-case-study-1920.webp",
+      pics: ["/gallery/work/acquisity-01-home-page-1920.webp", "/gallery/work/acquisity-04-the-brand-1920.webp", "/gallery/work/acquisity-11-campaign-analytics-1920.webp"],
       href: "https://webstern.co/case-studies/acquisity/",
     },
-    { name: "Sellify", body: "Product design and front end for an AI ad workspace. The brand page, the website and light mode first, now the product itself, on a design system of its own." },
-    { name: "God of Prompt", body: "A landing page, live in one week. Then they kept us on.", href: "https://webstern.co/case-studies/god-of-prompt/" },
-    { name: "Poof", body: "A landing page in under two weeks, then a new logo and product design.", href: "https://webstern.co/case-studies/poof/" },
+    {
+      name: "God of Prompt",
+      body: "A landing page, live in one week. Then they kept us on.",
+      pics: ["/gallery/work/god-of-prompt-02-home-page-1920.webp", "/gallery/work/god-of-prompt-07-njectai-1920.webp", "/gallery/work/god-of-prompt-03-prompt-copilot-1920.webp"],
+      href: "https://webstern.co/case-studies/god-of-prompt/",
+    },
+    {
+      name: "Poof",
+      body: "A landing page in under two weeks, then a new logo and product design.",
+      pics: ["/gallery/work/poof-02-landing-page-1920.webp", "/gallery/work/poof-01-home-page-1920.webp", "/gallery/work/poof-04-dashboard-1920.webp"],
+      href: "https://webstern.co/case-studies/poof/",
+    },
+    {
+      name: "Sellify",
+      body: "Product design and front end for an AI ad workspace. The brand page, the website and light mode first, now the product itself, on a design system of its own.",
+      pics: ["/gallery/work/sellify-01-website-1920.webp"],
+    },
     { name: "Sapone", body: "The launch website for a cosmetics brand, with 11,000+ people on the waitlist." },
     { name: "Spinly", body: "A Shopify store, rebuilt with 15 custom sections." },
   ],
+  more: {
+    title: "More from the studio",
+    href: "https://webstern.co/work/",
+    pics: ["/gallery/work/studio-02-sable-1920.webp", "/gallery/work/studio-01-cordon-1920.webp", "/gallery/work/studio-03-quorum-1920.webp", "/gallery/work/studio-05-pipeline-1920.webp"],
+  },
   link: { label: "webstern.co", href: "https://webstern.co/" },
   get: { label: "Visit", href: "https://webstern.co/" },
   embeddable: true,
@@ -840,19 +857,17 @@ export const gallery = {
   intro:
     "Photos and a film from the road. I do this out of passion, and there's much more coming: more clips, more photos. What's here is only a tiny part, around 0.01%, of everything I've shot.",
   media: mine,
-  // Design work: a few of the studio's best screens (ids in src/work.json); the rest is on webstern.co
+  // Design work, one section per client (ids in src/work.json), Kaching first; the first picture of each is the large
+  // one. The rest is on webstern.co.
   design: [
-    "poof-02-landing-page",
-    "kaching-04-bundles-app",
-    "acquisity-01-home-page",
-    "god-of-prompt-02-home-page",
-    "kaching-01-home",
-    "studio-05-pipeline",
-    "sellify-01-website",
-    "acquisity-06-my-day",
-    "studio-02-sable",
-    "studio-03-quorum",
-    "studio-04-payment-routing",
+    {
+      id: "kaching",
+      items: ["kaching-04-bundles-app", "kaching-08-subscriptions-app", "kaching-10-cart-app", "kaching-15-affiliate", "kaching-01-home", "kaching-06-black-friday-campaign", "kaching-09-mcp", "kaching-02-the-apps", "kaching-03-integrations"],
+    },
+    { id: "acquisity", items: ["acquisity-01-home-page", "acquisity-04-the-brand", "acquisity-11-campaign-analytics", "acquisity-06-my-day", "acquisity-07-website-builder"] },
+    { id: "god-of-prompt", items: ["god-of-prompt-02-home-page", "god-of-prompt-07-njectai", "god-of-prompt-03-prompt-copilot", "god-of-prompt-06-everything-in-one-box", "god-of-prompt-01-home-page"] },
+    { id: "poof", items: ["poof-02-landing-page", "poof-01-home-page", "poof-04-dashboard", "poof-03-bento-cards", "poof-10-call-to-action"] },
+    { id: "studio", items: ["studio-02-sable", "studio-01-cordon", "studio-03-quorum", "sellify-01-website", "studio-05-pipeline"] },
   ],
 };
 

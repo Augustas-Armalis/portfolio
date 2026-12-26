@@ -28,7 +28,19 @@ const workById = new Map([
   ...webstern.projects.flatMap((p) => p.items.map((m): [string, Item] => [m.id, { ...m, work: true, project: p.title }])),
   ...moreWork.map((m): [string, Item] => [m.id, { ...m, work: true, project: m.title.replace(/,.*/, "") }]),
 ]);
-const DESIGN: Item[] = gallery.design.map((id) => workById.get(id)).filter((m): m is Item => !!m);
+const SECTIONS = gallery.design.map((d) => {
+  const p = webstern.projects.find((x) => x.id === d.id);
+  return {
+    id: d.id,
+    title: p?.title ?? "More from the studio",
+    line: p?.line ?? "Sellify's website, and more designs from webstern.co.",
+    href: p?.href ?? webstern.href,
+    cta: p ? "Case study" : "View more work",
+    items: d.items.map((id) => workById.get(id)).filter((m): m is Item => !!m),
+  };
+});
+// (one list in the viewer: it runs on from one client to the next)
+const DESIGN: Item[] = SECTIONS.flatMap((s) => s.items);
 type Tab = "travels" | "design";
 const TITLES: Record<Tab, string> = { travels: "My travels", design: "Design work" };
 
@@ -49,13 +61,13 @@ function Tile({ m, onOpen, wide, feature }: { m: Item; onOpen: (el: HTMLElement)
       data-mid={m.id}
       data-date={m.date}
       aria-label={m.kind === "video" ? `${m.title}, film, ${clock(m.duration ?? 0)}` : m.title}
-      className={`group relative block overflow-hidden bg-[var(--fill-2)] bg-cover bg-center outline-none focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${wide ? "aspect-[16/10]" : "aspect-square"} ${feature ? "col-span-2 row-span-2" : ""} ${lowRes(m) ? "" : "skeleton"}`}
+      className={`group relative block overflow-hidden bg-[var(--fill-2)] bg-cover bg-center outline-none focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${wide ? "aspect-[16/10] w-full rounded-[10px]" : "aspect-square"} ${feature ? `col-span-2 row-span-2 ${wide ? "min-h-full" : ""}` : ""} ${lowRes(m) ? "" : "skeleton"}`}
       // the tile is the tiny copy, blurred by the scale-up, until the picture is in: nothing jumps when it arrives
       style={m.placeholder ? { backgroundImage: `url(${m.placeholder})` } : undefined}
     >
-      {m.kind === "video" ? <TilePreview m={m} /> : <TileImage src={m.thumb} />}
+      {m.kind === "video" ? <TilePreview m={m} /> : <TileImage src={m.thumb} large={feature && wide ? m.src : undefined} top={wide} />}
       {/* a screen of white interface would run into the next one: a hairline keeps each its own */}
-      {wide && <span aria-hidden className="pointer-events-none absolute inset-0 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.12)]" />}
+      {wide && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.16)] dark:shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.16)]" />}
       {m.kind === "video" && (
         <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-gradient-to-t from-black/50 to-transparent px-2 pb-1.5 pt-5 text-[11px] font-semibold tabular-nums text-white">
           {feature && <span className="mr-auto truncate pr-2 text-left text-[13px] font-semibold">{m.title}</span>}
@@ -63,40 +75,17 @@ function Tile({ m, onOpen, wide, feature }: { m: Item; onOpen: (el: HTMLElement)
           {clock(m.duration ?? 0)}
         </span>
       )}
-      {m.work && (
-        // the project it is from, always in sight
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-2.5 pb-2 pt-7 text-left text-[12px] font-semibold text-white">
-          {m.project}
-        </span>
-      )}
     </button>
   );
 }
 
-// the last tile of his work: the rest of it, on webstern.co (a new tab)
-function MoreTile({ wide }: { wide?: boolean }) {
-  return (
-    <a
-      href={webstern.href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`group flex min-h-[44px] flex-col items-center justify-center gap-1.5 bg-[var(--fill-2)] p-3 text-center outline-none hov:hover:bg-[var(--fill-3,var(--fill-2))] focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${wide ? "aspect-[16/10]" : "aspect-square"}`}
-    >
-      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg)] text-[var(--accent-text)] shadow-[0_1px_3px_rgb(0_0_0/0.12)] transition-transform duration-200 hov:group-hover:scale-105">
-        <Sym icon={ArrowUpRight} size={18} weight="semibold" />
-      </span>
-      <span className="text-[13px] font-semibold text-ink">View more work</span>
-      <span className="text-[11px] text-ink-3">webstern.co</span>
-    </a>
-  );
-}
-
 // a picture fades in once it has arrived instead of drawing in strips
-function TileImage({ src }: { src: string }) {
+// (`large`: the copy for a tile twice the size; `top`: a screen keeps its top edge)
+function TileImage({ src, large, top }: { src: string; large?: string; top?: boolean }) {
   const [on, setOn] = useState(false);
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setOn(true)} ref={(el) => void (el?.complete && el.naturalWidth && !on && setOn(true))} className={`h-full w-full object-cover transition-[opacity,filter] duration-300 hov:group-hover:brightness-[1.06] ${on ? "opacity-100" : "opacity-0"}`} />
+    <img src={src} srcSet={large ? `${src} 800w, ${large} 1920w` : undefined} sizes={large ? "(max-width: 767px) 100vw, 50vw" : undefined} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setOn(true)} ref={(el) => void (el?.complete && el.naturalWidth && !on && setOn(true))} className={`absolute inset-0 h-full w-full object-cover ${top ? "object-top" : ""} transition-[opacity,filter] duration-300 hov:group-hover:brightness-[1.06] ${on ? "opacity-100" : "opacity-0"}`} />
   );
 }
 
@@ -118,18 +107,17 @@ function TilePreview({ m }: { m: Item }) {
 }
 
 // The grid, edge to edge with hairline gaps: the phone in columns, the Mac in tiles of at least a size
-function Grid({ items, open, wide, cols, size, more }: { items: Item[]; open: (i: number, el: HTMLElement) => void; wide?: boolean; cols?: number; size?: number; more?: boolean }) {
+function Grid({ items, open, wide, cols, size }: { items: Item[]; open: (i: number, el: HTMLElement) => void; wide?: boolean; cols?: number; size?: number }) {
   const many = cols ? cols >= 3 : true;
   return (
     <div
       style={{ gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${wide ? Math.round((size ?? 140) * 1.6) : size}px, 1fr))` }}
-      className="grid grid-flow-dense gap-[2px]"
+      className={`grid grid-flow-dense ${wide ? "gap-2.5" : "gap-[2px]"}`}
     >
       {items.map((m, i) => (
-        // his own film is a large tile where there is room for one
-        <Tile key={m.id} m={m} wide={wide} feature={!wide && many && m.own && m.kind === "video"} onOpen={(el) => open(i, el)} />
+        // his own film, and the first screen of each client, are large tiles where there is room for one
+        <Tile key={m.id} m={m} wide={wide} feature={wide ? i === 0 && cols !== 1 : many && m.own && m.kind === "video"} onOpen={(el) => open(i, el)} />
       ))}
-      {more && <MoreTile wide={wide} />}
     </div>
   );
 }
@@ -629,18 +617,31 @@ export function Photos({ start = "travels" }: { start?: Tab }) {
       <Grid items={TRAVELS} cols={cols} size={size} open={openAt(TRAVELS, TITLES.travels)} />
     </div>
   );
-  // Design work: a few screens from the studio, and the ways to the rest
+  // Design work: a section for each client, Kaching first, each with the way to its whole story
   const design = (
-    <div className="pb-8">
-      <div className={`${pad} pb-4 ${compact ? "pt-2" : "pt-4"}`}>
-        <p className={lede}>A few screens from {webstern.name}, my studio. The rest, and the whole story of each project, are on webstern.co.</p>
-        {/* on the phone one row that scrolls sideways, at a finger's size */}
-        <div className={`mt-3 flex gap-2 ${compact ? "-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "flex-wrap"}`}>
-          {link(webstern.href, "View more work", true)}
-          {webstern.projects.map((p) => link(p.href, p.title))}
-        </div>
+    <div className={`${pad} pb-10`}>
+      <div className={`flex gap-x-6 gap-y-3 ${compact ? "flex-col items-start pt-2" : "items-center justify-between pt-4"}`}>
+        <p className={lede}>Websites, brands and products from {webstern.name}, my studio. The whole story of each project is on webstern.co.</p>
+        {link(webstern.href, "View more work", true)}
       </div>
-      <Grid items={DESIGN} wide cols={cols} size={size} open={openAt(DESIGN, TITLES.design)} more />
+      {SECTIONS.map((s) => {
+        const at = DESIGN.indexOf(s.items[0]);
+        return (
+          <section key={s.id} className={compact ? "pt-8" : "pt-9"} aria-label={s.title}>
+            <div className="mb-3 flex items-end justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-[20px] font-bold leading-tight tracking-[-0.02em] text-ink">{s.title}</h2>
+                <p className="t-sub mt-0.5 text-[var(--label-2)] [text-wrap:pretty]">{s.line}</p>
+              </div>
+              <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`${s.title}, ${s.cta.toLowerCase()}`} className={`press t-sub inline-flex shrink-0 items-center gap-0.5 rounded-[6px] text-[var(--accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--accent)] ${compact ? "min-h-[44px]" : ""}`}>
+                {s.cta}
+                <Sym icon={ArrowUpRight} size={13} weight="medium" />
+              </a>
+            </div>
+            <Grid items={s.items} wide cols={cols} size={size} open={(i) => openAt(DESIGN, TITLES.design)(at + i)} />
+          </section>
+        );
+      })}
     </div>
   );
   const tabs = (
