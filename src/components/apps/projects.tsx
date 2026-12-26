@@ -66,9 +66,8 @@ function Clients({ list, more, look }: { list: NonNullable<Project["clients"]>; 
       key={src}
       onClick={() => look(src)}
       aria-label={`${name}, a picture`}
-      className={`press lift sq-card relative block w-full overflow-hidden rounded-[12px] bg-[var(--fill-2)] bg-cover bg-center shadow-[0_0_0_0.5px_rgb(0_0_0/0.14)] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.16)] ${className}`}
+      className={`press lift media-s block w-full bg-[var(--fill-2)] bg-cover bg-center ${className}`}
       style={blurOf(src)}
-      data-sq=""
     >
       <Pic src={large ? src : (copiesOf(src)?.grid ?? src)} name={name} className={`h-full ${alone ? "aspect-[16/9]" : "aspect-[16/10]"}`} />
     </button>
@@ -166,6 +165,8 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
   // everything Quick Look can step through: the pictures at the top, then each client's, then the rest
   const all = [...pics.map((src) => ({ src, name: p.name })), ...(p.clients ?? []).flatMap((c) => (c.pics ?? []).map((src) => ({ src, name: c.name }))), ...(p.more?.pics ?? []).map((src) => ({ src, name: p.name }))];
   const [look, setLook] = useState<number | null>(null);
+  // one picture or film by itself takes the whole width
+  const alone = pics.length + (p.video ? 1 : 0) === 1;
   const stats = [
     ...p.numbers.map((n) => ({ k: n.label, v: n.value })),
     ...(p.status && !p.numbers.some((n) => n.label === "Status") ? [{ k: "Status", v: p.status }] : []),
@@ -188,7 +189,7 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
       <header data-drag={compact ? undefined : ""} className={`${pad} flex items-center gap-5 ${compact ? "pt-[calc(var(--phone-top)+60px)]" : "pt-[52px]"} pb-6 @max-[459px]:gap-4`}>
         <AppIcon id={id} size={compact ? 92 : 118} />
         <div className="min-w-0 flex-1">
-          <div className="eyebrow text-[var(--label-3)]">{eyebrowOf(id, p)}</div>
+          <div className="eyebrow text-[var(--label-2)]">{eyebrowOf(id, p)}</div>
           <h1 className={`mt-0.5 font-bold leading-[1.1] tracking-[-0.025em] text-ink [text-wrap:balance] ${compact ? "text-[24px]" : "text-[30px]"}`}>{p.name}</h1>
           {p.what && <p className={`mt-1 text-[var(--label-2)] [text-wrap:pretty] ${compact ? "t-sub" : "t-body"}`}>{p.what}</p>}
           {p.get && (
@@ -196,7 +197,7 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
               <Btn variant="prominent" capsule onClick={() => openLink(p.get!.href)} className="!min-w-[76px] !px-5 !text-[15px] !font-bold">
                 {p.get.label}
               </Btn>
-              {p.get.sub && <span className="t-cap leading-tight text-[var(--label-3)]">{p.get.sub}</span>}
+              {p.get.sub && <span className="t-cap leading-tight text-[var(--label-2)]">{p.get.sub}</span>}
               {/* where the App Store keeps Share (on the Mac this is in the app's menu) */}
               {compact && url && (
                 <Btn variant="tinted" capsule iconOnly label="Copy link" icon={<Sym icon={copied ? Check : Link} size={16} weight={copied ? "bold" : "medium"} />} onClick={() => (copy("link", url), useOS.getState().setActivity({ kind: "sent" }))} className="ml-auto" />
@@ -213,7 +214,7 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
       {!p.video && pics.length >= 3 ? (
         // three pictures or more: the first large, the rest a row of thumbnails under it; any opens in Quick Look
         <section className={`${pad} pt-7`}>
-          <button type="button" onClick={() => setLook(0)} aria-label={`${p.name}, picture 1`} className="press sq-card block w-full overflow-hidden rounded-[18px] bg-[var(--fill-2)] bg-cover bg-center shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)]" style={blurOf(pics[0])} data-sq="">
+          <button type="button" onClick={() => setLook(0)} aria-label={`${p.name}, picture 1`} className="press media block w-full bg-[var(--fill-2)] bg-cover bg-center" style={blurOf(pics[0])}>
             <Pic src={pics[0]} eager name={`${p.name} 1`} className={aspectOf(pics[0])} />
           </button>
           <div className={`mt-3 ${compact && pics.length > 3 ? "-mx-5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-5 px-5 pb-1 [scrollbar-width:none]" : "grid gap-3 [grid-template-columns:repeat(var(--thumbs),minmax(0,1fr))] @max-[559px]:grid-cols-2"}`}
@@ -227,9 +228,8 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
                 key={src}
                 onClick={() => setLook(k + 1)}
                 aria-label={`${p.name}, picture ${k + 2}`}
-                className={`press lift sq-card overflow-hidden rounded-[12px] bg-[var(--fill-2)] bg-cover bg-center shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)] ${compact && pics.length > 3 ? "w-[44%] shrink-0 snap-start" : ""}`}
+                className={`press lift media-s bg-[var(--fill-2)] bg-cover bg-center ${compact && pics.length > 3 ? "w-[44%] shrink-0 snap-start" : ""}`}
                 style={blurOf(src)}
-                data-sq=""
               >
                 <Pic src={copiesOf(src)?.grid ?? src} name={`${p.name} ${k + 2}`} className={aspectOf(compact ? pics[1] : src)} />
               </button>
@@ -241,7 +241,7 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
         <section className="pt-7">
           <div className={`flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:none] ${compact ? "scroll-px-5 px-5" : "scroll-px-10 px-10 @max-[559px]:scroll-px-6 @max-[559px]:px-6"}`}>
             {p.video && (
-              <div className={`sq-card relative shrink-0 snap-start overflow-hidden rounded-[18px] bg-black shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)] ${compact ? "w-[86%]" : "w-[min(600px,80%)]"}`} data-sq="">
+              <div className={`media shrink-0 snap-start bg-black ${alone ? "w-full" : compact ? "w-[86%]" : "w-[min(600px,80%)]"}`}>
                 <video src={p.video.src} poster={p.video.poster} controls playsInline muted loop preload="none" className="block aspect-[720/497] w-full object-cover" aria-label={`${p.name}, a film of it working`} />
               </div>
             )}
@@ -251,8 +251,7 @@ function ProductPage({ id, p }: { id: AppId; p: Project }) {
                 key={src}
                 onClick={() => setLook(i)}
                 aria-label={`${p.name}, picture ${i + 1}`}
-                className={`press lift sq-card shrink-0 snap-start overflow-hidden rounded-[18px] bg-[var(--fill-2)] shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)] ${isTall(src) ? (compact ? "w-[44%]" : "w-[min(220px,34%)]") : compact ? "w-[86%]" : "w-[min(600px,80%)]"}`}
-                data-sq=""
+                className={`press lift media shrink-0 snap-start bg-[var(--fill-2)] ${isTall(src) ? (compact ? "w-[44%]" : "w-[min(220px,34%)]") : alone ? "w-full" : compact ? "w-[86%]" : "w-[min(600px,80%)]"}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={src} alt="" loading={i ? "lazy" : "eager"} decoding="async" {...dragFile(`${p.name} ${i + 1}`, src)} className={`block w-full object-cover object-top ${aspectOf(src)}`} />

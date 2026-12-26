@@ -49,6 +49,6 @@ export const pictures: Picture[] = [...worldPictures, ...photoPictures];
 
 export const thumbOf = (p: Picture, mobile: boolean) => `/wallpapers/thumbs/${p.id}${mobile ? "-phone" : ""}.webp`;
 
-// What a new visitor gets, on both: it is dark enough for white labels, and it moves where windows do not cover it.
-export const DEFAULT = worldPictures[1];
+// What a new visitor gets, on both: the lake at Braies, a mountain picture dark enough for white labels.
+export const DEFAULT = photoPictures.find((p) => p.id === "braies")!;
 export const pictureOf = (id: string | null): Picture => pictures.find((p) => p.id === id) ?? DEFAULT;

@@ -318,14 +318,14 @@ export default function Blocks({ compact = false }: { compact?: boolean }) {
               <button
                 type="button"
                 onClick={play}
-                className="mt-6 h-11 min-w-[140px] rounded-full bg-[#fff] px-8 text-[15px] font-semibold text-black transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"
+                className="mt-6 h-11 min-w-[140px] rounded-[12px] bg-[#fff] px-8 text-[15px] font-semibold text-black transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"
               >
                 {started ? "Resume" : "Play"}
               </button>
               <button
                 type="button"
                 onClick={newWorld}
-                className={`mt-1.5 h-9 rounded-full px-4 text-[13px] font-medium transition-colors duration-150 ${
+                className={`mt-1.5 h-9 rounded-[10px] px-4 text-[13px] font-medium transition-colors duration-150 ${
                   confirmErase ? "text-[#ff8f85]" : "text-white/65 hover:text-white"
                 }`}
               >

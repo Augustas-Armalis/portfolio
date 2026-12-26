@@ -123,7 +123,7 @@ export function DeskArt({ item }: { item: DeskItem }) {
 // picture. Off-screen ones load lazily; the lock screen's, which is the first thing seen, loads at once (`eager`).
 // A hairline in pure black or white keeps its edge on any ground.
 const PHOTO = [96, 192, 288].map((w) => `/img/augustas-${w}.webp ${w}w`).join(", ");
-export function Monogram({ size = 88, eager = false }: { size?: number; eager?: boolean }) {
+export function Monogram({ size = 88, eager = false, onDark = false }: { size?: number; eager?: boolean; onDark?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -137,7 +137,7 @@ export function Monogram({ size = 88, eager = false }: { size?: number; eager?: 
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       fetchPriority={eager ? "high" : undefined}
-      className="block shrink-0 rounded-full bg-[#101012] object-cover shadow-[0_10px_26px_-12px_rgb(16_18_24/0.5)] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+      className={`block shrink-0 rounded-full bg-[#101012] object-cover shadow-[0_10px_26px_-12px_rgb(16_18_24/0.5)] outline outline-1 -outline-offset-1 ${onDark ? "outline-white/25" : "outline-black/10 dark:outline-white/10"}`}
       style={{ width: size, height: size }}
     />
   );

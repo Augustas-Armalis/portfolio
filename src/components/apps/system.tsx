@@ -449,7 +449,7 @@ export function Terminal() {
                 if (typing) setShown(intro.current.length);
                 run(c);
               }}
-              className="glass-press h-9 shrink-0 rounded-full bg-white/[0.12] px-3.5 font-mono text-[13px] text-white"
+              className="glass-press h-9 shrink-0 rounded-[10px] bg-white/[0.12] px-3.5 font-mono text-[13px] text-white"
             >
               {c}
             </button>
@@ -656,12 +656,12 @@ function WallpaperPane({ compact }: { compact: boolean }) {
         />
       </List>
       <div>
-        <SectionHeader mac={!compact}>Worlds</SectionHeader>
-        {grid(worldPictures)}
-      </div>
-      <div>
         <SectionHeader mac={!compact}>Photographs</SectionHeader>
         {grid(photoPictures)}
+      </div>
+      <div>
+        <SectionHeader mac={!compact}>Worlds</SectionHeader>
+        {grid(worldPictures)}
       </div>
     </div>
   );

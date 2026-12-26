@@ -4,8 +4,8 @@
 // him, then the film as a large tile and his photos after it. Design work is a second, small tab: a few of his
 // studio's best screens, with the way to the rest (webstern.co) and to each case study. Shots opens on that tab.
 // On the Mac the two tabs sit in the toolbar with − and + for the grid's size (a trackpad pinch too) and Quick Look
-// over it (arrows, Space or Esc, a double click to zoom); on the phone they sit at the top of a grid that runs to the
-// edges, two fingers pinch it denser or larger, and the viewer swipes, zooms and is pulled down to put away. Every
+// over it (arrows, Space or Esc, a double click to zoom); on the phone they sit at the top of the
+// grid, two fingers pinch it denser or larger, and the viewer swipes, zooms and is pulled down to put away. Every
 // picture blurs up from a tiny copy; the viewer loads its own size with its neighbours, the largest only when zoomed.
 
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform, type AnimationPlaybackControls } from "motion/react";
@@ -53,7 +53,7 @@ const dayOf = (iso?: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDate
 const PHONE_COLS = { square: [1, 3, 5], wide: [1, 2, 3] };
 const MAC_SIZES = [96, 140, 200, 300];
 
-function Tile({ m, onOpen, wide, feature }: { m: Item; onOpen: (el: HTMLElement) => void; wide?: boolean; feature?: boolean }) {
+function Tile({ m, onOpen, wide, feature, tiny }: { m: Item; onOpen: (el: HTMLElement) => void; wide?: boolean; feature?: boolean; tiny?: boolean }) {
   return (
     <button
       type="button"
@@ -61,15 +61,13 @@ function Tile({ m, onOpen, wide, feature }: { m: Item; onOpen: (el: HTMLElement)
       data-mid={m.id}
       data-date={m.date}
       aria-label={m.kind === "video" ? `${m.title}, film, ${clock(m.duration ?? 0)}` : m.title}
-      className={`group relative block overflow-hidden bg-[var(--fill-2)] bg-cover bg-center outline-none focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${wide ? "aspect-[16/10] w-full rounded-[10px]" : "aspect-square"} ${feature ? `col-span-2 row-span-2 ${wide ? "min-h-full" : ""}` : ""} ${lowRes(m) ? "" : "skeleton"}`}
+      className={`group block ${tiny ? "media-xs" : "media-s"} bg-[var(--fill-2)] bg-cover bg-center outline-none focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${wide ? "aspect-[16/10] w-full" : "aspect-square"} ${feature ? `col-span-2 row-span-2 ${wide ? "min-h-full" : ""}` : ""} ${lowRes(m) ? "" : "skeleton"}`}
       // the tile is the tiny copy, blurred by the scale-up, until the picture is in: nothing jumps when it arrives
       style={m.placeholder ? { backgroundImage: `url(${m.placeholder})` } : undefined}
     >
       {m.kind === "video" ? <TilePreview m={m} /> : <TileImage src={m.thumb} large={feature && wide ? m.src : undefined} top={wide} />}
-      {/* a screen of white interface would run into the next one: a hairline keeps each its own */}
-      {wide && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.16)] dark:shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.16)]" />}
       {m.kind === "video" && (
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-gradient-to-t from-black/50 to-transparent px-2 pb-1.5 pt-5 text-[11px] font-semibold tabular-nums text-white">
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-gradient-to-t from-black/50 to-transparent px-3 pb-2.5 pt-6 text-[11px] font-semibold tabular-nums text-white">
           {feature && <span className="mr-auto truncate pr-2 text-left text-[13px] font-semibold">{m.title}</span>}
           <Sym icon={Play} size={10} fill />
           {clock(m.duration ?? 0)}
@@ -106,17 +104,18 @@ function TilePreview({ m }: { m: Item }) {
   return <video ref={ref} src={m.preview ?? m.src} poster={m.thumb} muted loop playsInline preload="none" disablePictureInPicture className="h-full w-full object-cover" aria-hidden />;
 }
 
-// The grid, edge to edge with hairline gaps: the phone in columns, the Mac in tiles of at least a size
+// The grid, rounded tiles with even gaps: the phone in columns, the Mac in tiles of at least a size
 function Grid({ items, open, wide, cols, size }: { items: Item[]; open: (i: number, el: HTMLElement) => void; wide?: boolean; cols?: number; size?: number }) {
   const many = cols ? cols >= 3 : true;
+  const tiny = !wide && ((cols ?? 0) >= 5 || size === MAC_SIZES[0]);
   return (
     <div
       style={{ gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${wide ? Math.round((size ?? 140) * 1.6) : size}px, 1fr))` }}
-      className={`grid grid-flow-dense ${wide ? "gap-2.5" : "gap-[2px]"}`}
+      className={`grid grid-flow-dense ${tiny ? "gap-1.5" : cols ? "gap-2" : "gap-2.5"}`}
     >
       {items.map((m, i) => (
         // his own film, and the first screen of each client, are large tiles where there is room for one
-        <Tile key={m.id} m={m} wide={wide} feature={wide ? i === 0 && cols !== 1 : many && m.own && m.kind === "video"} onOpen={(el) => open(i, el)} />
+        <Tile key={m.id} m={m} wide={wide} tiny={tiny} feature={wide ? i === 0 && cols !== 1 : many && m.own && m.kind === "video"} onOpen={(el) => open(i, el)} />
       ))}
     </div>
   );
@@ -614,7 +613,9 @@ export function Photos({ start = "travels" }: { start?: Tab }) {
   const travels = (
     <div className="pb-8">
       <p className={`${pad} ${lede} pb-4 ${compact ? "pt-2" : "pt-4"}`}>{gallery.intro}</p>
-      <Grid items={TRAVELS} cols={cols} size={size} open={openAt(TRAVELS, TITLES.travels)} />
+      <div className={pad}>
+        <Grid items={TRAVELS} cols={cols} size={size} open={openAt(TRAVELS, TITLES.travels)} />
+      </div>
     </div>
   );
   // Design work: a section for each client, Kaching first, each with the way to its whole story

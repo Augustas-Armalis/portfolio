@@ -388,7 +388,7 @@ export function SearchField({ value, onChange, placeholder = "Search", id }: { v
     <label
       htmlFor={id}
       className={`search flex items-center gap-1.5 text-ink-3 ${
-        compact ? "h-9 w-full shrink-0 rounded-[12px] bg-[#767680]/[0.12] px-2" : "h-8 w-[190px] min-w-[88px] shrink rounded-full bg-black/[0.05] px-2.5 focus-within:ring-[3px] focus-within:ring-[var(--accent)]/30"
+        compact ? "h-9 w-full shrink-0 rounded-[12px] bg-[#767680]/[0.12] px-2" : "h-8 w-[190px] min-w-[88px] shrink rounded-[10px] bg-black/[0.05] px-2.5 focus-within:ring-[3px] focus-within:ring-[var(--accent)]/30"
       }`}
     >
       <Sym icon={Search} size={compact ? 17 : 14} weight="medium" className="shrink-0" />
@@ -649,7 +649,7 @@ export function SplitView({
                   className="press-row flex min-h-[44px] w-full items-center gap-3 pl-4 text-left"
                 >
                   {it.icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center text-ink-2">{it.icon}</span>}
-                  <span className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-2 pr-4 ${it.sub ? "py-2" : ""} ${j ? "border-t-[0.5px] border-[#C6C6C8]" : ""}`}>
+                  <span className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-2 pr-4 ${it.sub ? "py-2" : ""} ${j ? "border-t-[0.5px] border-[var(--separator-opaque)]" : ""}`}>
                     <span className="min-w-0 flex-1">
                       <span className={`block text-[17px] tracking-[-0.02em] text-ink ${it.sub ? "font-semibold" : ""}`}>{it.label}</span>
                       {it.sub && <span className="t-sub block truncate text-ink-2">{it.sub}</span>}
@@ -1312,16 +1312,18 @@ export function Btn({
   className?: string;
   type?: "button" | "submit";
 }) {
-  const radius = capsule ? 999 : size === "sm" ? 8 : size === "md" ? 10 : 16;
+  // round only for an icon alone: a button with words has the small, even corner everywhere
+  const round = capsule && iconOnly;
+  const radius = round ? 999 : size === "sm" ? 8 : size === "md" ? 10 : 14;
   const glassy = variant === "glass" || variant === "glass-dark";
-  const cls = `btn btn-${size} btn-${variant} ${capsule ? "btn-capsule" : ""} ${iconOnly ? "btn-icon" : ""} ${glassy ? `glass ${variant === "glass" ? "glass-btn" : "glass-btn-dark"}` : ""} ${className}`;
+  const cls = `btn btn-${size} btn-${variant} ${round ? "btn-capsule" : ""} ${iconOnly ? "btn-icon" : ""} ${glassy ? `glass ${variant === "glass" ? "glass-btn" : "glass-btn-dark"}` : ""} ${className}`;
   const inner = (
     <>
       {icon}
       {!iconOnly && children}
     </>
   );
-  const sq = !capsule ? { "data-sq": "" } : {};
+  const sq = !round ? { "data-sq": "" } : {};
   if (href)
     return (
       <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" aria-label={label} className={cls} style={{ borderRadius: radius }} {...(glassy ? { "data-glass": "" } : {})} {...sq}>

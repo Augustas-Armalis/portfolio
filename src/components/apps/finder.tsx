@@ -50,7 +50,7 @@ function SoonCard({ id, className = "" }: { id: AppId; className?: string }) {
     <div role="tooltip" data-glass="" className={`${glass("pop")} sq-panel w-[248px] rounded-[18px] p-3.5 text-left ${className}`}>
       <div className="flex items-center gap-2">
         <span className="m-headline text-ink">{c.name}</span>
-        <span className="rounded-full bg-[var(--fill)] px-2 py-px text-[11px] font-semibold text-[var(--label-2)]">Coming soon</span>
+        <span className="rounded-[6px] bg-[var(--fill)] px-2 py-px text-[11px] font-semibold text-[var(--label-2)]">Coming soon</span>
       </div>
       <p className="m-body mt-1.5 text-ink [text-wrap:pretty]">{c.line}</p>
       <p className="m-sub mt-1.5 text-ink-2 [text-wrap:pretty]">{c.hint}</p>

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { DEFAULT } from "@/wallpapers";
 import { GEIST, geistReady } from "./font";
 
 // The display's idle face: a macOS-style lock screen. A wallpaper photo, the
@@ -6,7 +7,7 @@ import { GEIST, geistReady } from "./font";
 // Values are written as display (sRGB) colour, like the boot frame.
 
 // (the still of the wallpaper the OS starts with, so that nothing changes when the display is stepped into)
-const WALL = { desktop: "/wallpapers/worlds/friendship.webp", mobile: "/wallpapers/worlds/friendship-phone.webp" };
+const WALL = { desktop: DEFAULT.still, mobile: DEFAULT.phone };
 const FONT = GEIST;
 
 export function makeLockScreen(mobile: boolean) {

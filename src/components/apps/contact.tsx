@@ -92,7 +92,7 @@ export function Contact() {
         <div className="mx-4 mt-6 sq-list overflow-hidden rounded-[12px] bg-white">
           {contactList.map((c, j) => (
             <a key={c.id} href={hrefOf(c)} target={c.href?.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="press-row flex min-h-[56px] items-center pl-4">
-              <span className={`flex min-h-[56px] flex-1 flex-col justify-center pr-4 ${j ? "border-t-[0.5px] border-[#C6C6C8]" : ""}`}>
+              <span className={`flex min-h-[56px] flex-1 flex-col justify-center pr-4 ${j ? "border-t-[0.5px] border-[var(--separator-opaque)]" : ""}`}>
                 {c.value !== c.label && <span className="text-[13px] text-ink">{c.label}</span>}
                 <span className="text-[17px] tracking-[-0.02em] text-[var(--accent-text)]">{c.value}</span>
               </span>
@@ -108,7 +108,7 @@ export function Contact() {
             placeholder="Subject"
             className="h-11 w-full bg-transparent px-4 text-[17px] tracking-[-0.02em] text-ink outline-none placeholder:text-[#C4C4C7]"
           />
-          <div className="ml-4 border-t-[0.5px] border-[#C6C6C8]" />
+          <div className="ml-4 border-t-[0.5px] border-[var(--separator-opaque)]" />
           <textarea
             id="contact-body"
             value={body}

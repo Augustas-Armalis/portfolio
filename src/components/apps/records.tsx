@@ -116,7 +116,7 @@ function VideoPlaying({ t, compact }: { t: Track; compact: boolean }) {
       <div className="mx-auto mt-6 w-full max-w-[520px]">
         <div className="flex items-center gap-2">
           <div className="text-[20px] font-semibold leading-6 tracking-[-0.02em]">{t.title}</div>
-          {t.isNew && <span className="rounded-full bg-white/20 px-2 py-px text-[11px] font-semibold uppercase tracking-[0.04em] text-white">New</span>}
+          {t.isNew && <span className="rounded-[6px] bg-white/20 px-2 py-px text-[11px] font-semibold uppercase tracking-[0.04em] text-white">New</span>}
         </div>
         <div className="text-[15px] text-white/60">{t.artist}</div>
         {t.note && <p className="mt-3 text-[15px] leading-[1.4] text-white/75">{t.note}.</p>}
@@ -228,7 +228,7 @@ function MusicNote({ dark }: { dark: boolean }) {
 }
 
 const NewPill = ({ dark }: { dark?: boolean }) => (
-  <span className={`ml-1.5 inline-block translate-y-[-1px] rounded-full px-1.5 py-px align-middle text-[10px] font-bold uppercase tracking-[0.04em] ${dark ? "bg-white/20 text-white" : "bg-[var(--accent)] text-white"}`}>New</span>
+  <span className={`ml-1.5 inline-block translate-y-[-1px] rounded-[5px] px-1.5 py-px align-middle text-[10px] font-bold uppercase tracking-[0.04em] ${dark ? "bg-white/20 text-white" : "bg-[var(--accent)] text-white"}`}>New</span>
 );
 
 function GlassQueue() {

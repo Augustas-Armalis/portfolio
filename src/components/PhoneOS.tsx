@@ -310,7 +310,7 @@ function Lock({ onPower, lift, onPeek }: { onPower: () => void; lift: MotionValu
             // (a swipe up that began here opened the phone, or a long press has already asked)
             if (!held.current) onPower();
           }}
-          className={`glass-press mt-4 flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-[15px] font-medium tracking-[-0.015em] text-white ${glass("btn-dark")}`}
+          className={`glass-press mt-4 flex h-11 items-center gap-2 rounded-[14px] pl-3.5 pr-4 text-[15px] font-medium tracking-[-0.015em] text-white ${glass("btn-dark")}`}
         >
           <Sym icon={Power} size={16} weight="semibold" />
           Back to the desk
@@ -1018,11 +1018,11 @@ function PowerSheet({ onClose }: { onClose: () => void }) {
               sfx("shutdown");
               shutdown();
             }}
-            className="press mt-5 flex h-[52px] w-full items-center justify-center rounded-full bg-[#FF453A] text-[17px] font-semibold tracking-[-0.02em] text-white"
+            className="press mt-5 flex h-[52px] w-full items-center justify-center rounded-[16px] bg-[#FF453A] text-[17px] font-semibold tracking-[-0.02em] text-white"
           >
             Power Off
           </button>
-          <button type="button" onClick={onClose} className="press mt-1 flex h-[48px] w-full items-center justify-center rounded-full text-[17px] font-medium tracking-[-0.02em] text-white/85">
+          <button type="button" onClick={onClose} className="press mt-1 flex h-[48px] w-full items-center justify-center rounded-[16px] text-[17px] font-medium tracking-[-0.02em] text-white/85">
             Cancel
           </button>
         </div>

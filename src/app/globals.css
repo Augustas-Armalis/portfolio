@@ -586,6 +586,40 @@ input:focus-visible {
   border-radius: 13px;
 }
 
+/* every picture and film on a page: one large corner, one small one for grids and thumbnails (a smaller one still
+   where the tiles are tiny), and the same hairline drawn over the picture, so a white screen keeps its edge */
+.media,
+.media-s,
+.media-xs {
+  position: relative;
+  overflow: hidden;
+}
+.media { border-radius: 18px; }
+.media-s { border-radius: 12px; }
+.media-xs { border-radius: 8px; }
+@supports (corner-shape: superellipse(2)) {
+  .media,
+  .media-s,
+  .media-xs {
+    corner-shape: superellipse(1.6);
+  }
+  .media { border-radius: 24px; }
+  .media-s { border-radius: 16px; }
+  .media-xs { border-radius: 10px; }
+}
+:is(.media, .media-s, .media-xs)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.16);
+  pointer-events: none;
+}
+.dark :is(.media, .media-s, .media-xs)::after {
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.18);
+}
+
 /* one icon weight everywhere: Lucide at 1.5, like SF Symbols regular. Bold glyphs (the iOS close X) opt out */
 svg.lucide {
   stroke-width: 1.5;
@@ -875,8 +909,7 @@ svg.lucide.bold {
 .toolbar .seg,
 .toolbar .search {
   height: 32px;
-  border-radius: 999px !important;
-  corner-shape: round;
+  border-radius: 10px !important;
   background: rgb(255 255 255 / 0.72);
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 2px 8px -2px rgb(16 18 24 / 0.12);
 }
@@ -890,8 +923,8 @@ svg.lucide.bold {
   height: 26px;
   padding: 0 12px;
 }
-.toolbar .seg button > span:first-child {
-  border-radius: 999px !important;
+.toolbar .seg-thumb {
+  border-radius: 7px !important;
 }
 .dark .toolbar .btn-bordered,
 .dark .toolbar .btn-plain,
@@ -1084,12 +1117,11 @@ a.list-row:active {
   opacity: 1;
 }
 
-/* toolbars: the prominent button is a capsule too, and titles use the Tahoe title size */
+/* toolbars: the prominent button matches the others, and titles use the Tahoe title size */
 .toolbar .btn-prominent {
   height: 32px;
   padding: 0 14px;
-  border-radius: 999px !important;
-  corner-shape: round;
+  border-radius: 10px !important;
 }
 .toolbar-title {
   font-size: 15px;
@@ -1097,9 +1129,9 @@ a.list-row:active {
   font-weight: 700;
   letter-spacing: -0.012em;
 }
-/* search fields are capsules everywhere, not only inside a toolbar */
+/* search fields have the buttons' corner */
 .search {
-  border-radius: 999px;
+  border-radius: 10px;
 }
 .win .search:not(.toolbar .search) {
   background: var(--fill-2);

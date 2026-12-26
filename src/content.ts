@@ -34,8 +34,8 @@ export const owner = {
 
 export type Wallpaper = { src: string; by: string; href: string; dark: boolean; name?: string; phone?: string };
 
-// Every desktop picture, in one set; the phone uses its own portrait crop where there is one ("phone"). The Mac
-// starts on Foggy Sunrise (the 3D display's lock face shows the same picture), the phone on Golden Peaks.
+// Every desktop picture, in one set; the phone uses its own portrait crop where there is one ("phone"). Both start
+// on Braies (DEFAULT in wallpapers.ts; the 3D display's lock face shows the same picture).
 // "live:music" is the audio-reactive shader.
 const W = (file: string, name: string, by: string, id: string, dark: boolean): Wallpaper => ({
   src: `/wallpapers/${file}.webp`,
@@ -46,10 +46,10 @@ const W = (file: string, name: string, by: string, id: string, dark: boolean): W
   dark,
 });
 export const wallpapers: Wallpaper[] = [
+  W("braies", "Braies", "Intricate Explorer", "gjI-YoxuFys", true),
   { src: "/wallpapers/founder-foggy-sunrise.webp", name: "Foggy Sunrise", by: "Zetong Li", href: "https://unsplash.com/photos/MaeshPdBGV4", dark: true },
   W("golden-peaks", "Golden Peaks", "Daniil Silantev", "ou_9KZ6BJ-0", true),
   W("davos-mist", "Davos Mist", "Dario Jud", "8xXFONfEUtA", false),
-  W("braies", "Braies", "Intricate Explorer", "gjI-YoxuFys", true),
   W("shoreline", "Shoreline", "Hameen Reynolds", "zWFa7mlQAYk", false),
   W("ocean-wave", "Ocean Wave", "Ivan Bandura", "_cyiEwMnGM4", true),
   W("sagres", "Sagres", "Bernd Dittrich", "ELGDJBMKNMI", true),
@@ -61,9 +61,6 @@ export const wallpapers: Wallpaper[] = [
   { src: "/wallpapers/engineer-joel-filipe.webp", name: "Folds", by: "Joel Filipe", href: "https://unsplash.com/photos/OxeG5GiOiqM", dark: false },
   { src: "/wallpapers/art-tinky-rain-blue.webp", name: "Rain", by: "Tinky", href: "https://unsplash.com/photos/Z9AW35oeFEo", dark: true },
 ];
-
-// The lock screen sits on this one.
-export const loginWallpaper = wallpapers[0];
 
 // The Dock, left to right: his apps, then the system ones after the divider.
 export const dockApps: AppId[] = ["projects", "games", "records", "novel", "notes", "shots", "gallery", "piano"];

@@ -234,7 +234,7 @@ function Welcome() {
               <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
           </button>
-          <Monogram size={44} />
+          <Monogram size={44} onDark={dark} />
           <h2 className="t-title3 mt-3">Hi, I&apos;m {owner.name}.</h2>
           <p className={`t-sub mt-1 ${dark ? "text-white/75" : "text-ink-2"}`}>
             {owner.role} from {owner.city}.

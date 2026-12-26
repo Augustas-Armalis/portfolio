@@ -77,7 +77,7 @@ export function LockFace({ mode, onEnter, onShutDown, locked }: { mode: FaceMode
             onEnter?.();
           }}
           data-glass=""
-          className={`${glass("widget-dark")} glass-press mt-4 flex h-10 items-center rounded-full px-6 text-[15px] font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent`}
+          className={`${glass("widget-dark")} glass-press mt-4 flex h-10 items-center rounded-[12px] px-6 text-[15px] font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent`}
         >
           {locked ? "Unlock" : "Enter"}
         </motion.button>
@@ -90,7 +90,7 @@ export function LockFace({ mode, onEnter, onShutDown, locked }: { mode: FaceMode
               e.stopPropagation();
               onShutDown?.();
             }}
-            className="press mt-5 flex h-8 items-center rounded-full px-3 text-[13px] font-medium text-white/70 outline-none focus-visible:ring-2 focus-visible:ring-white/80 hov:hover:text-white"
+            className="press mt-5 flex h-8 items-center rounded-[10px] px-3 text-[13px] font-medium text-white/70 outline-none focus-visible:ring-2 focus-visible:ring-white/80 hov:hover:text-white"
           >
             Shut Down
           </button>
