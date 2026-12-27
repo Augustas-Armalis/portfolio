@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { HOME_GATE_Z } from "./flightPath";
 import { GLSL_AIR, WORLD_U, groundGLSL, type GroundPalette, type V3 } from "./worlds/kit";
 import { ORIGIN, groundAt, heightGLSL, voyage, type WorldDef } from "./worlds/voyage";
+import { FIELD_GROW } from "./later";
 import { DESK, GLSL_NOISE, GLSL_PATH, GLSL_SKY, pathW, pathX, SNOW, winter } from "./shared";
 import { SKY_U } from "./sky";
 import { GLSL_DESK_SHADOW } from "./World";
@@ -132,6 +133,7 @@ export function makeGrassMaterial(_fogDensity: number, wrap = 0, inner = false, 
       uInner: { value: INNER_TILE },
       uInnerOn: { value: 0 },
       uWalkOn: { value: 0 },
+      uGrow: FIELD_GROW,
       // (the old straight road north is bare only as far as the paths part: beyond it the meadow has taken it back)
       uRoadEnd: { value: -2 },
       ...SKY_U,
@@ -143,7 +145,7 @@ export function makeGrassMaterial(_fogDensity: number, wrap = 0, inner = false, 
       uniform float uWind; uniform vec2 uWindDir;
       attribute vec3 aOffset; attribute vec4 aShape;
       varying float vT; varying vec3 vN; varying vec3 vWorld; varying float vRand; varying float vDry; varying float vWave; varying float vClump; varying float vShade;
-      uniform vec2 uCenter; uniform float uTile; uniform float uInner; uniform float uInnerOn; uniform float uRoadEnd; uniform float uWalkOn;
+      uniform vec2 uCenter; uniform float uTile; uniform float uInner; uniform float uInnerOn; uniform float uRoadEnd; uniform float uWalkOn; uniform float uGrow;
       ${GLSL_NOISE}
       ${GLSL_SKY}
       ${GLSL_PATH}
@@ -236,7 +238,7 @@ export function makeGrassMaterial(_fogDensity: number, wrap = 0, inner = false, 
         #ifdef WRAP
           #ifdef FAR
             w *= (0.7 + dc * 0.012) * aWiden;
-            h *= 0.62;
+            h *= 0.62 * uGrow;
           #else
           #ifndef WALK
             w *= (1.0 + dc * 0.045) * aWiden;
@@ -342,10 +344,11 @@ export function makeGrassMaterial(_fogDensity: number, wrap = 0, inner = false, 
   });
 }
 
-export function Grass({ mobile, wind, fogDensity, density = 1 }: { mobile: boolean; wind: number; fogDensity: number; density?: number }) {
-  const rings: Ring[] = useMemo(
+// `part`: a phone lays the field down in two goes, the near blades with the desk and the far ones after (later.tsx)
+export function Grass({ mobile, wind, fogDensity, density = 1, part }: { mobile: boolean; wind: number; fogDensity: number; density?: number; part?: "near" | "rest" }) {
+  const rings: (Ring & { seed: number })[] = useMemo(
     () =>
-      mobile
+      ((mobile
         ? [
             // (a phone's blades by the desk are cut in two pieces, not three: at its size no one can tell, and it is two fifths fewer triangles)
             { seg: 2, count: Math.round(95000 * density), rMin: 0, rMax: 15, width: 0.013 / Math.sqrt(density), grow: 0.2, height: [0.2, 0.44], linear: true, fadeOut: [9, 15] },
@@ -361,15 +364,17 @@ export function Grass({ mobile, wind, fogDensity, density = 1 }: { mobile: boole
             { count: Math.round(120000 * density), rMin: 0, rMax: 0, wrap: 18, walk: true, width: 0.015 / Math.sqrt(density), height: [0.2, 0.44] },
             // the far field: single broad triangles out to two hundred metres, so the meadow is grass as far as it is seen
             { seg: 1, far: true, count: Math.round(230000 * density), rMin: 0, rMax: 0, wrap: 420, width: 0.3 / Math.sqrt(density), height: [0.3, 0.58] },
-          ],
-    [mobile, density],
+          ]) as Ring[])
+        .map((r, i) => ({ ...r, seed: 1234 + i * 97 }))
+        .filter((r) => !part || (part === "near") === (!r.far && !r.walk && !r.inner)),
+    [mobile, density, part],
   );
   const mats = useMemo(() => rings.map((r) => makeGrassMaterial(fogDensity, r.wrap ?? 0, !!r.inner, !!r.walk, !!r.far)), [fogDensity, rings]);
   const geos = useMemo(
     () =>
-      rings.map((r, i) => {
+      rings.map((r) => {
         const g = bladeGeometry(r.seg ?? 3);
-        timed("grass", () => scatter(g, r, 1234 + i * 97));
+        timed("grass", () => scatter(g, r, r.seed));
         return g;
       }),
     [rings],
@@ -423,7 +428,7 @@ export function Grass({ mobile, wind, fogDensity, density = 1 }: { mobile: boole
   return (
     <>
       {geos.map((g, i) => (
-        <mesh key={i} ref={i === 0 ? near : rings[i].walk ? walk : rings[i].inner ? fine : undefined} geometry={g} material={mats[i]} frustumCulled={false} />
+        <mesh key={i} ref={!rings[i].wrap ? near : rings[i].walk ? walk : rings[i].inner ? fine : undefined} geometry={g} material={mats[i]} frustumCulled={false} />
       ))}
     </>
   );
@@ -633,12 +638,13 @@ export function Flowers({ mobile, wind }: { mobile: boolean; wind: number; fogDe
       uniforms: {
         ...SKY_U,
         ...HOME_U,
+        uGrow: FIELD_GROW,
         uCenter: { value: new THREE.Vector2() },
         uWind: { value: 1 },
         uWindDir: { value: new THREE.Vector2(0.86, 0.5).normalize() },
       },
       vertexShader: /* glsl */ `
-        uniform float uWind; uniform vec2 uWindDir; uniform vec2 uCenter;
+        uniform float uWind; uniform vec2 uWindDir; uniform vec2 uCenter; uniform float uGrow;
         attribute vec4 aOffset; attribute vec4 aHead;
         varying vec2 vUv; varying vec3 vHue; varying vec3 vWorld; varying float vRot; varying float vPart; varying float vShade; varying float vKind;
         ${GLSL_NOISE}
@@ -663,7 +669,7 @@ export function Flowers({ mobile, wind }: { mobile: boolean; wind: number; fogDe
           vec2 fpath = homePaths(root);
           keep *= (1.0 - smoothstep(0.1, 0.4, fpath.x + fpath.y)) * (1.0 - townStreet(root)) * (1.0 - forestTrack(root)) * (1.0 - fieldPlot(root).z) * (1.0 - (1.0 - smoothstep(0.9, 1.4, abs(root.x - pathX(root.y)) / pathW(root.y))) * step(-12.0, root.y) * step(root.y, 60.0));
           // not on the path, not through the desk
-          keep *= smoothstep(0.9, 1.3, abs(root.x - pathX(root.y)) / pathW(root.y));
+          keep *= uGrow * smoothstep(0.9, 1.3, abs(root.x - pathX(root.y)) / pathW(root.y));
           keep *= 1.0 - (1.0 - step(0.78, abs(root.x))) * (1.0 - step(0.42, abs(root.y)));
           float wave = windWave(root);
           float L = max((wave * 0.7 + 0.15) * uWind + sin(uTime * 1.9 + aOffset.w * 30.0) * 0.04, 0.001);

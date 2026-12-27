@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { Later } from "../later";
 import { SKY_U, mixSky, skyState, type SkyState } from "../sky";
 import { pathOf, voyage } from "../worlds/voyage";
 import { ForestAngels } from "./Angels";
@@ -33,7 +34,8 @@ function fracNear(pts: THREE.Vector3[], x: number, z: number) {
   return best / (pts.length - 1);
 }
 
-export function Journey({ mobile, trees, effects }: { mobile: boolean; trees: number; effects: number }) {
+// `later`: made after the desk is in, each part by itself (../later.tsx)
+export function Journey({ mobile, trees, effects, later = false }: { mobile: boolean; trees: number; effects: number; later?: boolean }) {
   const marks = useMemo(() => {
     const pts = pathOf("home").pts;
     return { pts, town: fracNear(pts, TOWN.x, TOWN.z), forest: fracNear(pts, ...FOREST_LINE[1]), deep: fracNear(pts, ...FOREST_LINE[4]), cave: fracNear(pts, ...FOREST_LINE[FOREST_LINE.length - 1]) };
@@ -138,13 +140,29 @@ export function Journey({ mobile, trees, effects }: { mobile: boolean; trees: nu
   });
   return (
     <group ref={(g) => { if (g && process.env.NODE_ENV !== "production") Object.assign(window, { __journey: g }); }}>
-      <Town mobile={mobile} />
-      <Woods amount={trees} mobile={mobile} effects={effects} />
-      {effects > 0.25 && <ForestAngels amount={trees} />}
-      <Cave />
-      <Sacred mobile={mobile} />
-      <SeaBoats />
-      <Farm />
+      <Later on={later} at={5}>
+        <Town mobile={mobile} />
+      </Later>
+      <Later on={later} at={6}>
+        <Woods amount={trees} mobile={mobile} effects={effects} />
+      </Later>
+      {effects > 0.25 && (
+        <Later on={later} at={7}>
+          <ForestAngels amount={trees} />
+        </Later>
+      )}
+      <Later on={later} at={8}>
+        <Cave />
+      </Later>
+      <Later on={later} at={9}>
+        <Sacred mobile={mobile} />
+      </Later>
+      <Later on={later} at={3}>
+        <SeaBoats />
+      </Later>
+      <Later on={later} at={4}>
+        <Farm />
+      </Later>
     </group>
   );
 }

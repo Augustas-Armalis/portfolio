@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { sized } from "./assets";
 import { POST_U } from "./Post";
 import { BOOT } from "./shared";
 import { appleLogoCanvas } from "../Mark";
@@ -238,7 +239,7 @@ export const TEX = {
 
 const loader = typeof window !== "undefined" ? new THREE.TextureLoader() : null;
 function load(url: string, repeat: number, srgb: boolean) {
-  const t = loader!.load(url);
+  const t = loader!.load(sized(url));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat, repeat);
   t.anisotropy = 8;

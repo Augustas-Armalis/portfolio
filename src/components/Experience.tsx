@@ -7,6 +7,7 @@ import type { AppId, UserId } from "@/content";
 import { asked } from "@/links";
 import { useOS } from "@/store";
 import { MacShell, PhoneShell, warmShell } from "./Shells";
+import { prefetchScene } from "./scene/assets";
 import { BootVeil, Preloader, loader } from "./scene/Overlays";
 import { useAddress } from "./useAddress";
 
@@ -60,7 +61,7 @@ export default function Experience({ christmas = false, open }: { christmas?: bo
     } else if (rm && !christmas) {
       setLoaderOn(false);
       finishIntro();
-    }
+    } else if (!christmas) prefetchScene();
     return () => mq.removeEventListener("change", set);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setMobile, finishIntro, christmas]);

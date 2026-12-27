@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { sized } from "../assets";
 import { HOME_GATE_Z } from "../flightPath";
 import { GLSL_NOISE, GLSL_PATH, SNOW, winter } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
@@ -62,7 +63,7 @@ export const REFLECT_U = {
 };
 
 export function makeLandMaterial() {
-  const soil = new THREE.TextureLoader().load("/scene/tex/sparse_grass_diff.webp");
+  const soil = new THREE.TextureLoader().load(sized("/scene/tex/sparse_grass_diff.webp"));
   soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
   soil.colorSpace = THREE.SRGBColorSpace;
   soil.anisotropy = 8;

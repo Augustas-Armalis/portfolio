@@ -1,10 +1,11 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as THREE from "three";
 import { compileReady } from "../compile";
 import { postCtl } from "../Post";
+import { Later } from "../later";
 import { GLSL_NOISE } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
 import { CAVE_GATE } from "../home/journey";
@@ -13,16 +14,6 @@ import { LightGate, LightPath, type WorldProps } from "./common";
 import { Birds, type Flock } from "./life";
 import { PlayFrame } from "./play";
 import { setWorldAir } from "./kit";
-import FairyWorld from "./Fairy";
-import FriendshipWorld, { dropFriendship, prepareFriendship } from "./Friendship";
-import FuneralWorld, { prepareFuneral } from "./Funeral";
-import GateWorld from "./Gate";
-import KingsWorld, { dropKings, prepareKings } from "./Kings";
-import ParadiseWorld from "./Paradise";
-import RexWorld, { prepareRex } from "./Rex";
-import SeaWorld from "./Sea";
-import SeaFinaleWorld from "./SeaFinale";
-import SunWorld from "./Sun";
 import { ORIGIN, WORLDS, WORLD_ORDER, entryOf, gateOf, groundAt, originOf, pathOf, useWorld, voyage, type WorldId } from "./voyage";
 
 // dev: the map, for framing stills from the console
@@ -103,7 +94,28 @@ const HOME_FLOCKS: Flock[] = [
   { c: [-3, 12, -150], r: 20, n: 7, size: 0.38, speed: 6.5, spread: 6 },
 ];
 
-const COMPONENTS: Partial<Record<WorldId, (p: { props: WorldProps }) => ReactNode>> = { friendship: FriendshipWorld, sun: SunWorld, rex: RexWorld, fairy: FairyWorld, paradise: ParadiseWorld, gate: GateWorld, sea: SeaWorld, seafinale: SeaFinaleWorld, funeral: FuneralWorld, kings: KingsWorld };
+// The painted worlds themselves are a download of their own (painted.ts), asked for once the desk is in, or as soon as
+// the plane is picked up. (A download that fails is asked for again.)
+let painted: typeof import("./painted") | null = null;
+let asking = false;
+const heard = new Set<() => void>();
+export function loadPainted() {
+  if (painted || asking) return;
+  asking = true;
+  import("./painted").then(
+    (m) => {
+      painted = m;
+      heard.forEach((f) => f());
+    },
+    () => window.setTimeout(() => ((asking = false), loadPainted()), 2500),
+  );
+}
+const usePainted = () =>
+  useSyncExternalStore(
+    (f) => (heard.add(f), () => void heard.delete(f)),
+    () => painted,
+    () => null,
+  );
 
 // While the plane flies through one world the next is made ready behind it, a little at a time, so that
 // passing the gate is only cloud closing and opening:
@@ -117,8 +129,6 @@ const COMPONENTS: Partial<Record<WorldId, (p: { props: WorldProps }) => ReactNod
 // sky takes to change. At most two painted worlds exist at once: the one being flown and the one after it. The
 // one left behind is unmounted (and its geometry, materials and textures disposed) as the plane arrives.
 type Drawn = THREE.Mesh | THREE.Points | THREE.Line;
-// (step 0, for a world with something heavy in it: that is made first, a few milliseconds a frame)
-const PREPARE: Partial<Record<WorldId, (props: WorldProps) => () => boolean>> = { friendship: (props) => prepareFriendship(props), kings: (props) => prepareKings(props), funeral: (props) => prepareFuneral(props), rex: (props) => prepareRex(props) };
 const tag = { v: "" };
 function useWarmWorld(cur: WorldId, props: WorldProps) {
   const { gl, camera, scene } = useThree();
@@ -171,16 +181,15 @@ function useWarmWorld(cur: WorldId, props: WorldProps) {
     if (!voyage.flying) {
       // landed: the world that was waiting is let go
       if (warm) setWarm(null);
-      if (j.prepFor) {
-        dropKings();
-        dropFriendship();
-      }
+      if (j.prepFor) painted?.drop();
       j.id = j.prep = j.prepFor = j.closing = null;
       voyage.prep = null;
       j.since = 0;
       voyage.ready = null;
       return;
     }
+    if (!painted) return loadPainted();
+    const { PREPARE } = painted;
     const next = voyage.phase === "open" && !voyage.homing ? (WORLD_ORDER[WORLD_ORDER.indexOf(cur) + 1] ?? null) : null;
     if (!next) {
       if (voyage.phase !== "open") j.since = now;
@@ -246,7 +255,7 @@ function useWarmWorld(cur: WorldId, props: WorldProps) {
       // shaders: a few objects a frame, each handed to the driver to compile off this thread (compileAsync)
       const t = performance.now();
       tag.v = "compile";
-      into(tiny, () => {
+      into(postCtl.sceneTarget ? tiny : null, () => {
         while (j.compiled < j.list!.length && performance.now() - t < slice) {
           j.pending++;
           const done = () => void j.pending--;
@@ -331,8 +340,9 @@ function useWarmWorld(cur: WorldId, props: WorldProps) {
   return { warm, group };
 }
 
-export function Worlds(props: WorldProps) {
+export function Worlds({ later = false, ...props }: WorldProps & { later?: boolean }) {
   const id = useWorld();
+  const worlds = usePainted();
   // dev: the scene itself, for audits from the console (what is drawn, with which material)
   const root = useThree((s) => s.scene);
   useEffect(() => {
@@ -353,7 +363,8 @@ export function Worlds(props: WorldProps) {
     if (rv.id !== id) Object.assign(rv, { id, on: id !== "home" && voyage.phase === "hold" && !voyage.quick, list: null, i: 0 });
     if (rv.on) {
       const g = stand.current;
-      if (!g) {
+      // (nor before the world itself has been downloaded, on a slow line)
+      if (!g || !painted) {
         voyage.frames = 0;
         return;
       }
@@ -387,6 +398,7 @@ export function Worlds(props: WorldProps) {
     <>
       {id === "home" && (
         <group ref={homeRef}>
+          <Later on={later} at={2}>
           <LightPath id="home" def={WORLDS.home} angels={false} effects={props.effects} from={10} />
           {/* the home gate is the veil inside the cave's arch (home/journey.ts, home/Cave.tsx draw the stone) */}
           <LightGate id="home" def={WORLDS.home} look="veil" half={CAVE_GATE.half} rise={CAVE_GATE.rise} gain={0.3} />
@@ -394,10 +406,11 @@ export function Worlds(props: WorldProps) {
           <PortalWindow id="home" def={WORLDS.home} half={CAVE_GATE.half} rise={CAVE_GATE.rise} fallback />
           {/* a small flock over the road that parts round the plane as it passes (worlds/play.tsx) */}
           {props.effects > 0.25 && <Birds flocks={HOME_FLOCKS} scatter={15} seed={11} />}
+          </Later>
         </group>
       )}
       {ids.map((w) => {
-        const Comp = COMPONENTS[w];
+        const Comp = worlds?.COMPONENTS[w];
         return (
           <group
             key={w}

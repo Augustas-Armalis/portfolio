@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { DEFAULT } from "@/wallpapers";
+import { sized } from "./assets";
 import { GEIST, geistReady } from "./font";
 
 // The display's idle face: a macOS-style lock screen. A wallpaper photo, the
@@ -21,7 +22,7 @@ export function makeLockScreen(mobile: boolean) {
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 8;
   const img = new Image();
-  img.src = mobile ? WALL.mobile : WALL.desktop;
+  img.src = mobile ? sized(WALL.mobile) : WALL.desktop;
   const draw = () => {
     g.fillStyle = "#1b2230";
     g.fillRect(0, 0, W, H);

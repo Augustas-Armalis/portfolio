@@ -64,7 +64,9 @@ import { TRACK, geist, geistReady } from "./scene/font";
 import { makeLockScreen } from "./scene/lock";
 import { SKY_U, applySky, clockHours, setTimeOverride, skyState } from "./scene/sky";
 import { Forest } from "./scene/home/Forest";
-import { HomeWorld, Worlds } from "./scene/worlds/Worlds";
+import { skyFileFor, skyFileNow, skyUrl, type SkyFile } from "./scene/assets";
+import { Later, LaterLine } from "./scene/later";
+import { HomeWorld, Worlds, loadPainted } from "./scene/worlds/Worlds";
 import { makeArrival } from "./scene/worlds/arrive";
 import { WORLD_U } from "./scene/worlds/kit";
 import { KINGS, ORIGIN, WORLDS, gateOf, groundAt, setFlight, stepSpeed, swapWorld, travelTo, useWorld, voyage, voyageBusy, voyageSky, type WorldId } from "./scene/worlds/voyage";
@@ -418,6 +420,7 @@ function Scene({
   mobile,
   reduced,
   skipIntro,
+  deskIn,
   revealed,
   active,
   mode,
@@ -441,6 +444,7 @@ function Scene({
   mobile: boolean;
   reduced: boolean;
   skipIntro: boolean;
+  deskIn: boolean;
   revealed: boolean;
   active: boolean;
   mode: Mode;
@@ -759,7 +763,12 @@ function Scene({
       // all of them are ready: a draw would make each finish there and then.
       try {
         cam.layers.set(0);
+        // (for where they will be drawn: the lens's linear target has its own variant of every shader. Compiled for the
+        // screen, all of them were made here and then all over again, one by one, by the first frame.)
+        const was = gl.getRenderTarget();
+        gl.setRenderTarget(postCtl.sceneTarget);
         const done = compileReady(gl, scene, cam);
+        gl.setRenderTarget(was);
         cam.layers.disableAll();
         await Promise.race([done, wait(7000)]);
       } catch {
@@ -787,7 +796,8 @@ function Scene({
         const rt = new THREE.WebGLRenderTarget(96, 54, { depthBuffer: true });
         const prev = gl.getRenderTarget();
         gl.shadowMap.needsUpdate = true;
-        gl.setRenderTarget(rt);
+        // (without a lens the scene is drawn straight to the screen, and so is this: the loader is over it)
+        gl.setRenderTarget(postCtl.sceneTarget ? rt : null);
         gl.render(scene, cam);
         gl.setRenderTarget(prev);
         rt.dispose();
@@ -812,7 +822,7 @@ function Scene({
         lastTick = nowT;
         // (fourteen frames: the first dozen draw every tile of grass and the mirror once, so their buffers are on the card
         // before the descent needs them; a slow tab is not held to all of them)
-        if (++n < 14 && !(n >= 3 && performance.now() - f0 > 1600)) requestAnimationFrame(tick);
+        if (++n < (mobile ? 6 : 14) && !(n >= 3 && performance.now() - f0 > 1600)) requestAnimationFrame(tick);
         else finish();
       };
       requestAnimationFrame(tick);
@@ -1793,20 +1803,30 @@ function Scene({
         <Clouds mobile={mobile} amount={q.effects < 0.5 ? 0.5 : q.effects < 1 ? 0.7 : 1} />
         <Forest amount={q.trees} mobile={mobile} />
         <Land mobile={mobile} />
-        <Reeds mobile={mobile} />
+        <Later on={mobile} at={1}>
+          <Reeds mobile={mobile} />
+        </Later>
         {!mobile && q.effects > 0.5 && <LakeMirror quality={q.effects} />}
-        <Grass mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} density={q.grass} />
-        {!CHRISTMAS && <Flowers mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} />}
-        <Flock />
-        <Props />
-        <PropLights />
+        <Grass mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} density={q.grass} part={mobile ? "near" : undefined} />
+        <Later on={mobile} at={0} grows>
+          {mobile && <Grass mobile wind={reduced ? 0.25 : 1} fogDensity={FOG} density={q.grass} part="rest" />}
+          {!CHRISTMAS && <Flowers mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} />}
+        </Later>
+        <Later on={mobile} at={1.5}>
+          <Flock />
+          <Props />
+          <PropLights />
+        </Later>
         {/* the opening flight: the town on the river, the old forest, the cave in the mountain (home/journey.ts) */}
-        <Journey mobile={mobile} trees={q.trees} effects={q.effects} />
-        {!CHRISTMAS && q.effects > 0.2 && <Butterflies count={mobile ? 20 : 46} />}
-        <Skein />
+        <Journey mobile={mobile} trees={q.trees} effects={q.effects} later={mobile} />
+        <Later on={mobile} at={10}>
+          {!CHRISTMAS && q.effects > 0.2 && <Butterflies count={mobile ? 20 : 46} />}
+          <Skein />
+        </Later>
       </HomeWorld>
       {/* the path of light, the gate, and whichever painted world the plane is in */}
-      <Worlds mobile={mobile} effects={q.effects} trees={q.trees} far={q.far} grass={q.grass} reduced={reduced} />
+      <Worlds mobile={mobile} effects={q.effects} trees={q.trees} far={q.far} grass={q.grass} reduced={reduced} later={mobile} />
+      <LaterLine go={deskIn} quick={!revealed} calm={() => stage.current !== "idle" || !revealed || (introAt.current !== null && nowS() - introAt.current > ARR + 0.3 && !input.current.dragging)} onDone={loadPainted} />
       <SkyLife reduced={reduced} amount={q.effects} />
 
       {/* the HDRIs load in their own boundary so the scene never waits on them */}
@@ -1925,11 +1945,10 @@ function PlaneLabel({ spot, introAt, instant, after }: { spot: { pos: [number, n
 
 // Reflections: Poly Haven HDRIs by day and at sunset, our own night sky after dark.
 function SkyEnvironment({ envSky }: { envSky: THREE.Material }) {
-  const [hdr, setHdr] = useState<"day" | "sunset" | "night">("day");
+  // (from the first render the one this hour needs: it began on the day's, so an evening visitor downloaded both)
+  const [hdr, setHdr] = useState<SkyFile>(skyFileNow);
   useFrame(() => {
-    // with a little hysteresis so a sun sitting on a boundary doesn't flicker
-    const y = SKY_U.uSunDir.value.y;
-    const want = y > (hdr === "day" ? 0.17 : 0.23) ? "day" : y > (hdr === "night" ? -0.02 : -0.08) ? "sunset" : "night";
+    const want = skyFileFor(SKY_U.uSunDir.value.y, hdr);
     if (want !== hdr) setHdr(want);
   });
   if (hdr === "night")
@@ -1943,7 +1962,7 @@ function SkyEnvironment({ envSky }: { envSky: THREE.Material }) {
   return (
     <Environment
       key={hdr}
-      files={hdr === "day" ? "/assets/polyhaven/kloofendal_48d_partly_cloudy_puresky_1k.hdr" : "/assets/polyhaven/belfast_sunset_puresky_1k.hdr"}
+      files={skyUrl(hdr)}
       environmentIntensity={hdr === "day" ? 0.9 : 0.75}
     />
   );
@@ -2344,7 +2363,14 @@ export default function Room({
         // lens. Everywhere else the lens draws the scene into its own multisampled target and lays one finished
         // picture on the canvas: a multisampled canvas under that only cost a resolve and four times the memory
         // traffic of the last pass, every frame)
-        gl={{ antialias: isMobile || !!window.matchMedia?.("(pointer: coarse)").matches, powerPreference: "high-performance", stencil: false }}
+        // (opaque: a leaf's soft edge leaves its alpha in the picture, and on a phone at Low, which draws straight to the
+        // canvas, the pale page behind it shone through as a white outline round every tree)
+        // (three always asks for a see-through canvas itself, whatever `alpha` says: so the context is made here)
+        gl={(props) => {
+          const want = { alpha: false, antialias: isMobile || !!window.matchMedia?.("(pointer: coarse)").matches, powerPreference: "high-performance" as const, stencil: false };
+          const context = (props.canvas as HTMLCanvasElement).getContext("webgl2", { ...want, depth: true });
+          return new THREE.WebGLRenderer({ ...props, ...want, ...(context && { context }) });
+        }}
         onCreated={({ gl }) => {
           // Outside development three is not asked to check every program it makes (the link status and three info
           // logs each): every one of those is a round trip to the GPU process that waits for it, and with some two
@@ -2360,6 +2386,7 @@ export default function Room({
           mobile={isMobile}
           reduced={reduced}
           skipIntro={skipIntro}
+          deskIn={ready}
           revealed={revealed}
           active={active}
           mode={mode}

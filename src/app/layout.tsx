@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter" });
+// (only what is named here is fetched ahead: the letters of latin-ext, the Č of Čiurlionis, come when they are first set)
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 const SITE = "https://augustasarmalis.com";
 const TITLE = "Augustas Armalis";

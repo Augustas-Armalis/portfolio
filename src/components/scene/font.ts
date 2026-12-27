@@ -2,7 +2,7 @@ import { Geist } from "next/font/google";
 
 // Geist, his brand typeface, for everything the 3D world draws: the loader,
 // the floating glass controls, captions and the display's lock screen.
-export const geist = Geist({ subsets: ["latin", "latin-ext"], display: "swap", variable: "--font-geist" });
+export const geist = Geist({ subsets: ["latin"], display: "swap", variable: "--font-geist" });
 
 // Family string for canvas text (the lock screen, painted captions).
 export const GEIST = `${geist.style.fontFamily}, -apple-system, BlinkMacSystemFont, system-ui, sans-serif`;

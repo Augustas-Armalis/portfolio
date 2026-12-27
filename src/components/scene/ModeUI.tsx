@@ -80,24 +80,27 @@ export function TopBar({ title, hint, hintId, exitLabel = "Put down", onExit }: 
     <>
       <div className="pointer-events-none absolute z-30" style={{ top: SAFE.t, left: SAFE.l }}>
         <Glass
-          className="flex min-w-0 items-center gap-1 p-0.5 pr-3.5"
+          className="flex min-w-0 p-0.5"
           initial={{ ...GLASS_IN, y: -10 }}
           animate={GLASS_ON}
           exit={{ ...GLASS_IN, y: -10 }}
           transition={GLASS_SPRING}
           onPointerDown={(e) => e.stopPropagation()}
         >
+          {/* (the whole capsule is the way out, its name as much as its cross) */}
           <button
             type="button"
             data-mode-exit=""
             aria-label={`${exitLabel} (Esc)`}
             title={`${exitLabel} · Esc`}
-            className="lg-btn pointer-events-auto grid h-8 w-8 shrink-0 place-items-center text-white [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+            className="lg-btn pointer-events-auto flex h-8 min-w-0 items-center gap-1 pr-3 text-white [@media(pointer:coarse)]:h-11"
             onClick={(e) => (e.stopPropagation(), onExit())}
           >
-            <X size={15} strokeWidth={2.2} />
+            <span className="grid h-full w-8 shrink-0 place-items-center [@media(pointer:coarse)]:w-11">
+              <X size={15} strokeWidth={2.2} />
+            </span>
+            <span className="min-w-0 max-w-[46vw] truncate text-[13px] font-semibold tracking-[-0.02em]">{title}</span>
           </button>
-          <span className="min-w-0 max-w-[46vw] truncate text-[13px] font-semibold tracking-[-0.02em]">{title}</span>
         </Glass>
       </div>
       {hint && hintId && <OnceHint id={hintId}>{hint}</OnceHint>}

@@ -346,11 +346,17 @@ function LoaderSky() {
     let last = performance.now();
     let shown = false;
     const t0 = performance.now();
+    // (a phone is building the world behind this: the sky moves at thirty frames a second there and leaves it the rest)
+    const phone = window.innerWidth < 768;
     const draw = (now: number) => {
+      if (phone && shown && now - last < 30) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       // (a phone draws it at a lower pixel count than a desk)
-      const k = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.25 : 1.5);
+      const k = Math.min(window.devicePixelRatio || 1, phone ? 1 : 1.5);
       const w = Math.max(2, Math.round(c.clientWidth * k));
       const h = Math.max(2, Math.round(c.clientHeight * k));
       if (c.width !== w || c.height !== h) {
