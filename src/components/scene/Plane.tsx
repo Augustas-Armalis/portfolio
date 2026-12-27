@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { DESK, clamp01, easeInOutCubic, nowS, spring } from "./shared";
 import { ambienceListener } from "@/lib/ambience";
+import { FINALE_U } from "./worlds/seafinale/ocean";
 import { postCtl } from "./Post";
 import { bakeHomeSolids, homeGround } from "./homeGround";
 import { useTrails } from "./PlaneTrails";
@@ -312,6 +313,8 @@ export function Plane({
     // three times the size is flown three times as fast, and the eye should not stand off and stare for that)
     const vc = st.speed / st.paceW;
     const dist = (1.32 + vc * 0.022) * st.zoom;
+    postCtl.flight.plane = dist;
+    postCtl.flight.cover = Math.max(voyage.veil, voyage.cur === "seafinale" ? FINALE_U.uCrash.value : 0);
     // the eye may be turned away from the plane's own line: it swings round the plane on the same boom
     const lw = smooth01(Math.hypot(st.lookYaw, st.lookPitch) / 0.5);
     const yawC = st.camYaw + st.lookYaw;

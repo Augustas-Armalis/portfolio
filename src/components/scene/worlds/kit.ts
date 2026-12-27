@@ -71,6 +71,8 @@ export const WORLD_U = {
   uFogD: { value: 0.001 },
   uFogH: { value: 0.012 },
   uDissolve: { value: new THREE.Vector2(0, 0) },
+  // how much relief the paint has (see GLSL_RELIEF): 1 as made, 0 flat
+  uRelief: { value: 1 },
 };
 // Where the plane is in the world (uPlane) and where it was a moment ago (uPlaneTrail), kept by worlds/play.tsx:
 // for whatever should notice its passing (birds part round both).
@@ -108,6 +110,25 @@ float mistBelow(vec3 wpos, float top, float depth){
 }
 // the eye is wide open at night: lights are turned down so they glow instead of glaring
 float glowK(){ return mix(1.0, 0.36, uNight); }
+`;
+// Relief. The paint has a body: the same noise that colours a surface also stands a little proud of it, so the light
+// catches its lumps and leaves its hollows in shade. The slope is taken from the height across neighbouring pixels,
+// so it costs no more noise, and it is let go where a pixel covers more than the lump could show.
+// And the light of the sky has a direction: from overhead it is the zenith's colour, from the side the horizon's.
+export const GLSL_RELIEF = /* glsl */ `
+uniform float uRelief;
+vec3 relief(vec3 n, vec3 P, float h){
+  vec3 dx = dFdx(P); vec3 dy = dFdy(P);
+  vec3 r1 = cross(dy, n); vec3 r2 = cross(n, dx);
+  float det = dot(dx, r1);
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  return normalize(max(abs(det), 1e-9) * n - g);
+}
+vec3 skyFrom(vec3 n){
+  vec3 t = mix(uHorizon, uZenith, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+  t /= max(dot(t, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+  return uSkyCol * mix(vec3(1.0), clamp(t, 0.4, 1.9), 0.3 * uRelief);
+}
 `;
 const END = /* glsl */ `
   #include <tonemapping_fragment>
@@ -233,9 +254,11 @@ export function makeTempera(o: { rim?: V3; rimPow?: number; amb?: number; key?: 
       ${GLSL_NOISE}
       ${GLSL_SKY}
       ${GLSL_AIR}
+      ${GLSL_RELIEF}
       void main(){
         vec3 n = normalize(vN);
         if (!gl_FrontFacing) n = -n;
+        vec3 n0 = n;
         vec3 V = normalize(cameraPosition - vWorld);
         float dab = vnoise(vLocal.xz * 0.23 + vLocal.y * 0.19) * 0.6 + vnoise(vLocal.xy * 0.9 + vLocal.z * 0.7) * 0.4;
         vec3 alb = vCol.rgb * (1.0 + (dab - 0.5) * 0.34 * uDab);
@@ -252,6 +275,12 @@ export function makeTempera(o: { rim?: V3; rimPow?: number; amb?: number; key?: 
           float stroke = vnoise(vec2((vLocal.x + vLocal.z) * 0.42, vLocal.y * 0.018)) * 0.65 + vnoise(vec2((vLocal.x - vLocal.z) * 1.3, vLocal.y * 0.05 + 3.0)) * 0.35;
           alb *= 1.0 + ((tooth - 0.5) * 0.22 * near + (stroke - 0.5) * 0.3 * (0.4 + 0.6 * near)) * uGrain;
         }
+        // the paint's own relief: rock and rough plaster stand out most, smooth robes hardly at all
+        float body = 0.22 + 0.78 * min(1.0, uStrata * 0.7 + uGrain * 0.45);
+        float px = length(fwidth(vLocal));
+        float hold = (1.0 - smoothstep(0.35, 1.4, px)) * body * uRelief;
+        if (hold > 0.01) n = relief(n, vWorld, dab * 0.26 * hold);
+        alb *= 1.0 - 0.2 * hold * smoothstep(0.5, 0.2, dab);
         float ao = 1.0;
         if (uAO.x > 0.0) {
           // the foot of a form stands in its own shade; creases (where the paint is darker anyway) a little more
@@ -259,10 +288,10 @@ export function makeTempera(o: { rim?: V3; rimPow?: number; amb?: number; key?: 
         }
         float sunUp = smoothstep(-0.02, 0.08, uKeyDir.y);
         float lit = clamp(dot(n, uKeyDir) * 0.6 + 0.4, 0.0, 1.0) * sunUp;
-        vec3 col = alb * (uSkyCol * (0.68 + 0.32 * n.y) * uAmbK * ao + uKeyCol * lit * uKeyK * mix(1.0, ao, 0.5));
+        vec3 col = alb * (skyFrom(n) * (0.68 + 0.32 * n.y) * uAmbK * ao + uKeyCol * lit * uKeyK * mix(1.0, ao, 0.5));
         // what shines is its own light, not lit paint as well
         col *= 1.0 - 0.85 * clamp(vCol.a, 0.0, 1.0);
-        float fres = pow(1.0 - abs(dot(n, V)), uRimP);
+        float fres = pow(1.0 - abs(dot(n0, V)), uRimP);
         col += uRim * fres * (1.0 - clamp(vCol.a, 0.0, 1.0));
         if (uWrap > 0.0) {
           // lit from behind: the light comes round and through the thin edges
@@ -359,6 +388,7 @@ export function makeTerrainMaterial(def: WorldDef, pal: GroundPalette) {
       ${GLSL_SKY}
       ${GLSL_AIR}
       ${groundGLSL(pal)}
+      ${GLSL_RELIEF}
       ${pal.hook?.decl ?? ""}
       void main(){
         vec3 n = normalize(vN);
@@ -396,9 +426,27 @@ export function makeTerrainMaterial(def: WorldDef, pal: GroundPalette) {
         }
         ${pal.shore ? `alb = mix(alb, ${v3(pal.shore)}, 1.0 - smoothstep(${(water + (pal.shoreAt ?? [0.25, 1.3])[0]).toFixed(2)}, ${(water + (pal.shoreAt ?? [0.25, 1.3])[1]).toFixed(2)}, h + (vnoise(p * 0.2) - 0.5) * 0.5));` : ""}
         alb = mix(alb, alb * vec3(0.5, 0.56, 0.6), 1.0 - smoothstep(${(water - 2.5).toFixed(2)}, ${(water + 0.05).toFixed(2)}, h));
+        // Worn by water: runnels cut into whatever is steep, their beds in shade, bare darker earth between the
+        // grass. Only where the slope would let them run; level ground keeps its grass.
+        float steep = smoothstep(0.965, 0.8, n.y) * uRelief;
+        float hollow = 0.0;
+        if (steep > 0.01) {
+          float w = vnoise(p * 0.021 + 9.0) * 14.0;
+          float r1 = 1.0 - abs(2.0 * vnoise(vec2(p.x * 0.055 + w * 0.2, p.y * 0.055 - w * 0.15)) - 1.0);
+          float r2 = 1.0 - abs(2.0 * vnoise(p * 0.17 + 31.0) - 1.0);
+          float rill = (r1 * r1 * 0.65 + r2 * r2 * 0.35) * (1.0 - smoothstep(1.5, 6.0, px));
+          hollow = rill * steep;
+          alb = mix(alb, alb * vec3(0.66, 0.58, 0.52), clamp(steep * 0.55 + hollow * 0.45, 0.0, 0.8));
+        }
+        // (and close to the eye the strokes and tufts have a body the light catches)
+        // (not the strokes above: laid along a turning hand they run far finer than they look a long way from the
+        // middle, and drew contour lines when given height)
+        float hold = (1.0 - smoothstep(0.08, 0.5, px)) * smoothstep(0.004, 0.02, px) * uRelief;
+        float lump = hold > 0.01 ? vnoise(p * 0.8 + 13.0) * 0.3 + vnoise(p * 2.3) * 0.1 : 0.0;
+        if (hold + hollow > 0.01) n = relief(n, vLocal, lump * hold - hollow * 1.6);
         float sunUp = smoothstep(-0.02, 0.08, uKeyDir.y);
         float ndl = clamp(dot(n, uKeyDir), 0.0, 1.0);
-        vec3 col = alb * (uSkyCol * 0.7 + uKeyCol * (0.22 + 0.5 * max(uKeyDir.y, 0.0)) * mix(1.0, ndl / max(uKeyDir.y, 0.2), 0.55) * sunUp);
+        vec3 col = alb * (skyFrom(n) * 0.7 + uKeyCol * (0.22 + 0.5 * max(uKeyDir.y, 0.0)) * mix(1.0, ndl / max(uKeyDir.y, 0.2), 0.55) * sunUp);
         ${pal.hook?.lit ?? ""}
         col = applyAir(col, vWorld);
         ${pal.hook?.air ?? ""}

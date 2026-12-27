@@ -226,6 +226,7 @@ export function PortalView({ mobile }: { mobile: boolean }) {
     const target = postCtl.sceneTarget;
     let want = 0;
     let d = 1e9;
+    postCtl.flight.window = 0;
     const able = !mobile && postCtl.level >= 1 && !!target && (portalRig.windows.get(cur) ?? 0) > 0 && voyage.flying && voyage.phase === "open" && !!gate && !!next && next !== "home" && voyage.ready === next && portalRig.warmId === next && !!portalRig.warm;
     if (able) {
       d = rig.gate.copy(gate!.pos).add(originOf(cur)).distanceTo(voyage.planePos);
@@ -246,6 +247,9 @@ export function PortalView({ mobile }: { mobile: boolean }) {
       // (from far away too: the still stands in the opening from about 1.5 km, faded in by distance, never popping)
       want = d < 1600 ? 1 - THREE.MathUtils.smoothstep(d, 900, 1550) : 0;
       PORTAL_U.uPortalFar.value = THREE.MathUtils.smoothstep(d, 100, 500);
+      // (how much of the view the window fills: the shade is worked out from what stands behind it, and lay on its picture)
+      const span = Math.max(20, openingReach(cur)?.[0] ?? 20);
+      postCtl.flight.window = 1 - THREE.MathUtils.smoothstep(d, span * 4, span * 8);
       // only from the approach side, within a cone of the gate's way: from behind it or far to one side it is no window
       {
         const ang = Math.atan2(side, -along);

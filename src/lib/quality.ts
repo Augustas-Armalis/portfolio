@@ -60,7 +60,8 @@ type State = { choice: QualityChoice | "custom"; auto: Preset; ceiling: Preset; 
 
 const KEY = "ag-quality";
 // what Auto settled on the last time this machine was here: the next visit begins on it
-const KEY_AUTO = "ag-quality-auto";
+// (a new name when the gears change: what an older build could hold says nothing about this one)
+const KEY_AUTO = "ag-quality-auto-2";
 
 // The card's name. Asking for it used to mean making a whole WebGL context and throwing it away, before anything
 // else could begin: on a slowed machine that was over a second of the loader. Now the scene's own context is asked,
@@ -101,10 +102,12 @@ export function detectPreset(): Preset {
   const mem = nav.deviceMemory ?? 8;
   const cores = nav.hardwareConcurrency ?? 8;
   const gpu = gpuName();
-  const weak = /swiftshader|llvmpipe|software|mali-4|mali-t|adreno \(tm\) [2-5]|powervr|intel(?!.*(iris|arc|xe))/.test(gpu);
+  // (only what truly cannot: no card at all, or a phone's from ten years ago. A plain Intel laptop or a small phone holds
+  // Medium, at a smaller picture if it must, and Medium small looks far better than Low large)
+  const weak = /swiftshader|llvmpipe|software|mali-4|mali-t[67]|adreno \(tm\) [2-4]|powervr sgx/.test(gpu);
   const strong = /apple m\d|apple gpu|rtx|radeon rx|geforce gtx 1[06-9]|arc a\d/.test(gpu);
-  if (weak || mem <= 2 || cores <= 2) return "low";
-  if (mobile) return mem >= 6 && cores >= 6 ? "medium" : "low";
+  if (weak || mem < 2 || cores < 2) return "low";
+  if (mobile) return mem >= 4 && cores >= 4 ? "medium" : "low";
   if (strong && mem >= 8 && cores >= 8) return "high";
   // (anything not known to be strong starts at Medium: Auto steps it up within a quarter of a minute if frames are short)
   return "medium";
@@ -271,6 +274,11 @@ function early(dt: number, t: number) {
   const i = ORDER.indexOf(s.auto);
   // (over budget: slower than 34 frames a second, which sixteen such frames make half a second of)
   if (mid <= 1 / 34 || i <= 0) return;
+  if (i === 1 && mid < 1 / 14 && shrink()) {
+    lastStep = t;
+    earlyN = 0;
+    return;
+  }
   s.auto = ORDER[Math.max(0, i - (mid > 1 / 14 ? 3 : mid > 1 / 22 ? 2 : 1))];
   remember(s.auto);
   s.ceiling = s.auto;
@@ -300,7 +308,13 @@ export function reportGpu(ms: number) {
   const now = performance.now();
   if (!med || now - lastStep < 2500) return;
   const i = ORDER.indexOf(s.auto);
-  if (med > 12.5 && i > 0) {
+  // (Medium is given a longer frame than the gears over it before it is given up: 60 a second is nice, but the look is worth more)
+  if (med > (i === 1 ? 16 : 12.5) && i > 0) {
+    if (i === 1 && shrink()) {
+      lastStep = now;
+      GPU.length = 0;
+      return;
+    }
     s.auto = ORDER[Math.max(0, i - (med > 24 ? 2 : 1))];
     s.ceiling = s.auto;
     window.setTimeout(() => (get().ceiling = ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(get().auto) + 1)]), 60000);
@@ -332,7 +346,13 @@ export function reportFrame(dt: number, up = true) {
   const now = performance.now();
   if (now - lastStep < 8000) return;
   const i = ORDER.indexOf(s.auto);
-  if (slowFor >= 3 && i > 0) {
+  if (slowFor >= 3 && i === 1 && shrink()) {
+    lastStep = now;
+    slowFor = fastFor = 0;
+    return;
+  }
+  // (from Medium down to Low only when even the small picture is under forty frames a second)
+  if (slowFor >= 3 && i > 0 && (i > 1 || avg > 1 / 40)) {
     s.auto = ORDER[i - 1];
     // a step down is remembered as the ceiling for a while: don't bounce
     s.ceiling = s.auto;
@@ -358,6 +378,15 @@ export const PIXEL_BUDGET: Record<Preset, number> = { low: 1.2, medium: 2.2, hig
 // 45 a second, a step up after eight seconds faster than 75, at least six seconds between steps, and while the
 // plane is in the air it holds whatever it was (it stepped up and down every second or two before: the stutter).
 const dyn = { k: 1, acc: 0, n: 0, slow: 0, fast: 0, last: 0 };
+// Medium before it gives way to Low: a smaller picture first (seven tenths of the width, half the pixels). True if there was
+// something left to give.
+function shrink() {
+  if (dyn.k <= 0.71) return false;
+  dyn.k = dyn.k > 0.86 ? 0.85 : 0.7;
+  dyn.last = performance.now();
+  dyn.slow = dyn.fast = 0;
+  return true;
+}
 export function dynamicScale(dt: number, flying = false) {
   if (dt <= 0 || dt > 0.25) return dyn.k;
   dyn.acc += dt;

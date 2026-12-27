@@ -3,7 +3,7 @@ import { GLSL_NOISE } from "../../shared";
 import { GLSL_SKY, SKY_U } from "../../sky";
 import { GLSL_AIR, WORLD_U, noise2, rng } from "../kit";
 import { heightGLSL } from "../voyage";
-import { FINALE_TERRAIN, SWELL_GLSL, WAVE, WK, bodyAt, ridgeN, ridgeZ } from "./shape";
+import { EXIT, FINALE_TERRAIN, SWELL_GLSL, WAVE, WK, bodyAt, ridgeN, ridgeZ } from "./shape";
 
 // The water of the Finale. One sheet for the whole sea, raised into the great wave by the world's own height
 // field and moved by the swell (both in the vertex shader); over the wave's shoulder a second sheet, the crest,
@@ -323,8 +323,16 @@ function lipAt(v: number): [number, number] {
   return [cr(p(i - 1)[0], p(i)[0], p(i + 1)[0], p(i + 2)[0]), cr(p(i - 1)[1], p(i)[1], p(i + 1)[1], p(i + 2)[1])];
 }
 export const LIP_FINGERS = TIP_ROW / (LIP.length - 1);
-// how far the fingers hang at a place along the crest (longest where the plane goes out through them)
-const fingerLen = (s: number) => 0.75 + 0.45 * noise2(s * 0.012, 3.3) + 0.9 * Math.exp(-(((s + 635 * WK) / (70 * WK)) ** 2));
+// how far the fingers hang at a place along the crest
+const fingerLen = (s: number) => 0.75 + 0.45 * noise2(s * 0.012, 3.3);
+// how much of the curl there is at a place along the crest. At the far end, where the doorway stands (EXIT.s), the wave
+// is lower than the doorway is tall: a curl there hung its torn end down across the opening. It peels back into the
+// face well short of it instead, as a breaking wave's shoulder does, and the doorway stands clear beside the water.
+const curlAt = (s: number) => {
+  const e = s < 0 ? (s - (EXIT.s + 330)) / 760 : (880 * WK - s) / (200 * WK);
+  const c = Math.min(1, Math.max(0, e));
+  return c * c * (3 - 2 * c);
+};
 
 export function buildCrest(mobile: boolean) {
   const STEP = mobile ? 34 : 17;
@@ -343,9 +351,8 @@ export function buildCrest(mobile: boolean) {
     let d = 0;
     while (d < 1900 && bodyAt(rx + n[0] * d, rz + n[1] * d) > 0.82 * hc) d += 2;
     const rho = d / 0.445;
-    const end = Math.min(1, Math.max(0, (880 * WK - Math.abs(s)) / (200 * WK)));
-    const k = end * end * (3 - 2 * end);
-    const fl = fingerLen(s);
+    const k = curlAt(s);
+    const fl = fingerLen(s) * (0.25 + 0.75 * k);
     for (let r = 0; r <= ROWS; r++) {
       const v = r / ROWS;
       const [lf, ly] = lipAt(v);

@@ -66,6 +66,7 @@ import { SKY_U, applySky, clockHours, setTimeOverride, skyState } from "./scene/
 import { Forest } from "./scene/home/Forest";
 import { HomeWorld, Worlds } from "./scene/worlds/Worlds";
 import { makeArrival } from "./scene/worlds/arrive";
+import { WORLD_U } from "./scene/worlds/kit";
 import { KINGS, ORIGIN, WORLDS, gateOf, groundAt, setFlight, stepSpeed, swapWorld, travelTo, useWorld, voyage, voyageBusy, voyageSky, type WorldId } from "./scene/worlds/voyage";
 import { Sky, makeSkyMaterial } from "./scene/World";
 import { HomeMountains } from "./scene/home/Mountains";
@@ -636,6 +637,7 @@ function Scene({
         },
         view: (o: typeof dev.current.view) => (dev.current.view = o),
         post: postCtl,
+        relief: WORLD_U.uRelief,
         // what one whole frame costs: draw calls and triangles over every pass of the lens
         info: () => {
           gl.info.autoReset = false;
@@ -1303,6 +1305,16 @@ function Scene({
     const beat = SKY_U.uPulse.value;
     gl.toneMappingExposure = s.exposure * (1 + beat * 0.07);
     fog.color.copy(s.horizon);
+    // (each world is graded for itself; the change takes a second or so, as the night's blue does)
+    const g = WORLDS[voyage.cur].grade;
+    const gk = 1 - Math.exp(-dtS * 2.5);
+    // (home has every hour in it: by night its picture is dark already, and is let fall far less)
+    const dark = voyage.cur === "home" ? 1 - 0.85 * s.night : 1;
+    postCtl.grade.black += (g[0] * dark - postCtl.grade.black) * gk;
+    postCtl.grade.far += (g[1] - postCtl.grade.far) * gk;
+    postCtl.grade.curve += (g[2] * dark - postCtl.grade.curve) * gk;
+    postCtl.grade.sat += (g[3] - postCtl.grade.sat) * gk;
+    postCtl.shutter = reduced ? 0 : 1;
     // (the sky hands the sun over to the moon at a stroke, a different direction, colour and strength: the desk's key
     // light is eased toward what the sky asks for, so its shadows swing across the wood instead of jumping)
     const sg = sunGoal.current;

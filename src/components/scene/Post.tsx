@@ -10,6 +10,8 @@ import { SKY_U } from "./sky";
 const BUF = new THREE.Vector2();
 const FWD = new THREE.Vector3();
 const WHITE = new THREE.Color(1, 1, 1);
+const SUNV = new THREE.Vector3();
+const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
 // The lens and the hand: everything the world is seen through.
 //
@@ -69,7 +71,17 @@ if (!THREE.ShaderChunk.tonemapping_pars_fragment.includes("agTop"))
   THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
     ACES_HEAD,
     `${ACES_HEAD}\n\tfloat agTop = max( color.r, max( color.g, color.b ) );\n\tif ( agTop > 1.5 ) color *= ( 1.5 + ( agTop - 1.5 ) / ( 1.0 + ( agTop - 1.5 ) * 0.55 ) ) / agTop;`,
-  );
+  )
+    // (and the bottom of the picture falls to true black there too, on the same soft toe as the lens's grade)
+    .replace(
+      /(color = ACESOutputMat \* color;[\s\S]*?)return saturate\( color \);/,
+      `$1color = saturate( color );
+	float agL = max( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-5 );
+	float agX = sqrt( agL ) - 0.045;
+	float agG = 0.5 * ( agX + sqrt( agX * agX + 0.0009 ) ) / 0.955;
+	agG = mix( agG, agG * agG * ( 3.0 - 2.0 * agG ), 0.22 );
+	return saturate( color * agG * agG / agL );`,
+    );
 
 export const POST_U = {
   // 1 while the scene is being drawn into the linear target, 0 straight to screen
@@ -102,11 +114,20 @@ export const postCtl = {
   // the steadying: how much of the frame before is kept under each new one where nothing moves (0 = none)
   steady: 0.86,
   brush: true, // the painterly dabs worked out at half size (false: at full size, as first made)
+  // The grade, by world (voyage.ts `grade`; Room eases it from one to the next): `black` how much of the bottom of the
+  // picture is let fall to true black, `far` the share of that kept by what is far off (the air stays air), `curve` how
+  // much of a filmic S the tones take, `sat` the colour's strength.
+  grade: { black: 0.1, far: 0.3, curve: 0.3, sat: 1.08 },
+  // what stands between a surface and the sun shades it (worked out from the depth, in flight): 0..1
+  sunShade: 1.25,
+  // the shutter, in flight: 1 = a film camera's, open for a forty-eighth of a second, 0 = none (Room shuts it for reduced motion)
+  shutter: 1,
   steadyClip: 1.25, // how many deviations of the colours round a pixel the past may lie from their middle
   // In flight: `k` 0..1 the strength of the flight's lens (Plane.tsx eases it in after take-off and out on landing),
   // `from` the distance in metres at which the far softness begins (it is full only at eight times that), `subject`
-  // a point a world wants kept clear of it.
-  flight: { k: 0, from: 420, subject: null as THREE.Vector3 | null },
+  // a point a world wants kept clear of it, `plane` how far from the eye the plane flies, `cover` 0..1 how much of
+  // the view is closed by cloud or foam (nothing behind it is shaded: the shade would lie on the cloud), `window` the same for a gate's window near by.
+  flight: { k: 0, from: 420, subject: null as THREE.Vector3 | null, plane: 1.5, cover: 0, window: 0 },
   // names of passes to leave out ('post:ao', 'post:rays', ...), for profiling: a skipped pass leaves its target as it was
   skip: new Set<string>(),
   // where the scene itself is drawn (null: straight to the screen), for whoever warms shaders ahead of time
@@ -298,7 +319,7 @@ void main(){
 // surface is filled by what is drawn nearby. The radius is a few centimetres at the desk and, from two metres
 // out, a fixed small share of the frame, so the worlds' great forms get their contact shade too. r: openness (1 = open), g: distance, for the blur.
 const AO = /* glsl */ `
-varying vec2 vUv; uniform vec2 uTexel; uniform vec2 uProj; uniform float uRadius;
+varying vec2 vUv; uniform vec2 uTexel; uniform vec2 uProj; uniform float uRadius; uniform vec4 uSunV;
 ${GLSL_DEPTH}
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec3 posAt(vec2 uv){ float z = viewZ(uv); return vec3((uv * 2.0 - 1.0) / uProj * z, -z); }
@@ -335,20 +356,42 @@ void main(){
     occ += max(dot(q, n) - bias, 0.0) / (dd + 0.01 * R * R) * R * (1.0 - smoothstep(R * R, 4.0 * R * R, dd));
   }
   float ao = clamp(1.0 - occ * (1.9 / float(TAPS)), 0.0, 1.0);
-  gl_FragColor = vec4(ao, z, 0.0, 1.0);
+  // The sun's shadow, from the same depth: a short walk from the surface toward the light, closer steps first; if it
+  // passes behind something drawn, that thing stands in the light. How far it walks grows with the distance, so a
+  // flower shades its stem and a tower its field. A face already turned from the sun has nothing to lose.
+  float shade = 0.0;
+  float ndl = dot(n, uSunV.xyz);
+  if (uSunV.w > 0.01 && ndl > 0.0) {
+    float reach = clamp(z * 0.36, 0.5, 180.0);
+    float j = fract(ign(gl_FragCoord.xy + 17.0));
+    vec3 o = p + n * (z * 0.004 + 0.01);
+    for (int i = 0; i < STEPS; i++) {
+      float t = (float(i) + 0.25 + 0.75 * j) / float(STEPS); t *= t;
+      vec3 q = o + uSunV.xyz * reach * t;
+      if (q.z > -uNear) break;
+      vec2 uv = q.xy / -q.z * uProj * 0.5 + 0.5;
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+      float d = -q.z - viewZ((floor(uv / uTexel) + 0.5) * uTexel);
+      // (deep behind it is not in its shade: it is only passing behind something far nearer the eye)
+      if (d > z * 0.0025 + reach * t * 0.03 && d < reach * (0.12 + 0.3 * t)) { shade = 1.0 - t * 0.45; break; }
+    }
+    shade *= smoothstep(0.0, 0.22, ndl) * uSunV.w;
+  }
+  gl_FragColor = vec4(ao, z, shade, 1.0);
 }`;
 // the taps' grain is melted over a 4 x 4 window, keeping to its own side of every edge
 const AO_BLUR = /* glsl */ `
 varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel;
 void main(){
   vec2 c = texture2D(tMap, vUv).rg;
-  float acc = 0.0; float w = 0.0;
+  vec2 acc = vec2(0.0); float w = 0.0;
   for (int y = -2; y <= 1; y++) for (int x = -2; x <= 1; x++) {
-    vec2 s = texture2D(tMap, vUv + (vec2(float(x), float(y)) + 0.5) * uTexel).rg;
+    vec3 s = texture2D(tMap, vUv + (vec2(float(x), float(y)) + 0.5) * uTexel).rgb;
     float k = 1.0 / (1.0 + abs(s.g - c.g) / (0.02 * c.g + 0.02) * 4.0);
-    acc += s.r * k; w += k;
+    acc += s.rb * k; w += k;
   }
-  gl_FragColor = vec4(acc / max(w, 1e-4), c.g, 0.0, 1.0);
+  acc /= max(w, 1e-4);
+  gl_FragColor = vec4(acc.x, c.g, acc.y, 1.0);
 }`;
 
 // 13-tap downsample; the first bloom level also keeps only what is brighter than paper
@@ -459,7 +502,7 @@ vec3 encode(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c
 const COMPOSITE = /* glsl */ `
 varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tDof; uniform sampler2D tBloom; uniform sampler2D tRays;
 uniform float uBloom; uniform float uRays; uniform vec3 uRayCol; uniform float uNight; uniform float uWarm; uniform vec2 uPx;
-uniform sampler2D tAo; uniform float uAo; uniform sampler2D tTile; uniform float uTileT;
+uniform sampler2D tAo; uniform float uAo; uniform vec4 uGrade; uniform sampler2D tTile; uniform float uTileT;
 ${GLSL_DEPTH}
 ${GLSL_COC}
 ${GLSL_TONE}
@@ -521,11 +564,15 @@ void main(){
   if (uAo > 0.0) {
     // the contact shade: on what is lit by the scene (never a screen's own picture), thinning into the far air,
     // and leaning cool rather than grey so it reads as shade and not as dirt
-    vec2 ao = texture2D(tAo, vUv).rg;
+    vec3 ao = texture2D(tAo, vUv).rgb;
     float z = z0;
-    float k = uAo * keep * (1.0 - smoothstep(700.0, 2600.0, z)) * (1.0 - soften * 0.6);
+    float solid = smoothstep(0.62, 0.9, sc.a); // (0 for a cloud: see makeHeapMaterial)
+    float k = uAo * keep * mix(0.3, 1.0, solid) * (1.0 - smoothstep(700.0, 2600.0, z)) * (1.0 - soften * 0.6);
     float open = mix(1.0, ao.r, k);
     hdr *= mix(vec3(open), vec3(1.0), vec3(0.0, 0.04, 0.1) * (1.0 - open) * 4.0);
+    // (the sun's shadow: what is left in it is the sky's light, so it leans blue; a thing that shines is not shaded)
+    float sh = ao.b * solid * keep * (1.0 - smoothstep(300.0, 1600.0, z)) * (1.0 - soften * 0.6) * (1.0 - smoothstep(1.0, 2.6, max(hdr.r, max(hdr.g, hdr.b))));
+    hdr *= mix(vec3(1.0), vec3(0.4, 0.46, 0.58), min(sh, 1.15));
   }
   #endif
   // bloom is laid over softly: however hot its source, what it adds stays under the paper's white
@@ -542,13 +589,20 @@ void main(){
   float top = max(lit.r, max(lit.g, lit.b));
   if (top > 1.5) lit *= (1.5 + (top - 1.5) / (1.0 + (top - 1.5) * 0.55)) / top;
   vec3 c = aces(lit);
-  // the grade: shadows lean to a cool violet, lights to warm cream, blacks a touch lifted
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  vec3 shadow = mix(vec3(0.045, 0.04, 0.075), vec3(0.02, 0.03, 0.075), uNight);
-  c = c + shadow * (1.0 - smoothstep(0.0, 0.45, l)) * 0.5;
-  c *= mix(vec3(1.0), vec3(1.03, 1.0, 0.955), smoothstep(0.35, 0.95, l) * uWarm);
-  c = mix(vec3(l), c, 1.05);
+  // The grade. It used to lay a violet light over every shadow, so nothing in any world was ever black. Now the
+  // bottom of the picture falls to true black, on a soft toe so no detail is cut off: all the way for what is near,
+  // less for what is far (dark things near and pale things far is what makes the distance read), and the tones take
+  // a filmic S. Shadows still lean cool and lights warm, by tint alone, which leaves black black.
   c = encode(c);
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float bp = uGrade.x * mix(1.0, uGrade.y, smoothstep(30.0, 1100.0, z0));
+  float x = l - bp;
+  float g = 0.5 * (x + sqrt(x * x + 0.0009)) / (1.0 - bp);
+  g = mix(g, g * g * (3.0 - 2.0 * g), uGrade.z);
+  c *= g / max(l, 1e-4);
+  c *= mix(mix(vec3(0.97, 0.98, 1.1), vec3(0.8, 0.96, 1.34), uNight), vec3(1.0), smoothstep(0.0, 0.42, g));
+  c *= mix(vec3(1.0), vec3(1.02, 1.0, 0.965), smoothstep(0.5, 0.95, g) * uWarm);
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uGrade.w);
   #ifdef FINISH
     c = finish(c, vUv);
   #endif
@@ -696,6 +750,37 @@ void main(){
   gl_FragColor = vec4(mix(c.rgb, h, k), c.a);
 }`;
 
+// The shutter. In flight each point of the world is smeared along the way it crossed the frame while the shutter was
+// open (from its depth and the camera's own movement, as the steadying reads it), so speed is seen: the ground
+// streams, the far hills stand. The plane and its trail, which fly with the eye, stay sharp, and are never
+// smeared into the world behind them.
+const SHUTTER = /* glsl */ `
+varying vec2 vUv; uniform sampler2D tMap; uniform mat4 uReproj; uniform vec2 uTexel; uniform float uOpen; uniform float uPlaneD;
+${GLSL_DEPTH}
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float world(float z){ return smoothstep(uPlaneD * 1.5 + 1.0, uPlaneD * 2.5 + 4.0, z); }
+void main(){
+  vec4 c = texture2D(tMap, vUv);
+  gl_FragColor = c;
+  float d = texture2D(tDepth, vUv).x;
+  float own = world(viewZ(vUv));
+  if (own <= 0.0) return;
+  vec4 pc = uReproj * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+  if (pc.w <= 0.0) return;
+  vec2 v = (vUv - (pc.xy / pc.w * 0.5 + 0.5)) * uOpen * own;
+  float px = length(v / uTexel);
+  if (px < 0.8) return;
+  v *= min(1.0, 0.03 / (px * uTexel.y));
+  float j = ign(gl_FragCoord.xy) - 0.5;
+  vec3 acc = c.rgb; float w = 1.0;
+  for (int i = 0; i < TAPS; i++) {
+    vec2 uv = clamp(vUv + v * ((float(i) + 0.5 + j) / float(TAPS) - 0.5), vec2(0.001), vec2(0.999));
+    float k = world(viewZ(uv));
+    acc += texture2D(tMap, uv).rgb * k; w += k;
+  }
+  gl_FragColor.rgb = acc / w;
+}`;
+
 // distance under one point of the frame, packed into 24 bits
 const PICK = /* glsl */ `
 varying vec2 vUv; uniform vec2 uPoint;
@@ -733,6 +818,7 @@ function build(level: number) {
   const ao2 = new THREE.WebGLRenderTarget(4, 4, hdr);
   const ldr = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
   const brush = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+  const moved = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
   // the sheet of paper and the vignette, worked out once a size (see GLSL_SHEET)
   const sheet = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   // the frame before, and the one being made (they change places every frame)
@@ -758,7 +844,7 @@ function build(level: number) {
     // the camera in the hand, and the photograph itself: a rounder, quieter blur
     dofHi: pass(DOF, dofU(), { TAPS: level >= 2 ? 64 : 36 }),
     tent: pass(TENT, { tMap: { value: dof.texture }, uTexel: { value: new THREE.Vector2() } }),
-    ao: pass(AO, { uTexel: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 0.07 }, ...depthU }, { TAPS: level >= 3 ? 16 : level >= 2 ? 12 : 8 }),
+    ao: pass(AO, { uTexel: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 0.07 }, uSunV: { value: new THREE.Vector4(0, 1, 0, 0) }, ...depthU }, { TAPS: level >= 3 ? 16 : level >= 2 ? 12 : 8, STEPS: level >= 3 ? 22 : level >= 2 ? 16 : 10 }),
     aoBlur: pass(AO_BLUR, { tMap: { value: ao.texture }, uTexel: { value: new THREE.Vector2() } }),
     down: pass(DOWN, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uThresh: { value: 0 } }),
     up: pass(UP, { tLow: { value: null }, tHigh: { value: null }, uTexel: { value: new THREE.Vector2() } }),
@@ -780,6 +866,7 @@ function build(level: number) {
         uPx: { value: new THREE.Vector2() },
         tAo: { value: ao2.texture },
         uAo: { value: 0 },
+        uGrade: { value: new THREE.Vector4(0.1, 0.3, 0.3, 1.08) },
         tTile: { value: tile2.texture },
         uTileT: { value: 8 },
         ...depthU,
@@ -793,19 +880,20 @@ function build(level: number) {
     brush: pass(BRUSH, { tMap: { value: ldr.texture }, uTexel: { value: new THREE.Vector2() }, uStep: { value: 1 }, uPaintZ: { value: new THREE.Vector2(7, 30) }, ...depthU }),
     paint: pass(PAINT, { tMap: { value: ldr.texture }, tBrush: { value: brush.texture }, uBrush: { value: 0 }, uTexel: { value: new THREE.Vector2() }, uStep: { value: 1 }, uPaint: { value: paint ? 0.5 : 0 }, uPaintZ: { value: new THREE.Vector2(7, 30) }, ...depthU, ...finishU }),
     sheet: pass(SHEET, sheetU),
+    shutter: pass(SHUTTER, { tMap: { value: hist[0].texture }, uReproj: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() }, uOpen: { value: 0 }, uPlaneD: { value: 1.5 }, ...depthU }, { TAPS: level >= 2 ? 9 : 5 }),
     pick: pass(PICK, { uPoint: { value: new THREE.Vector2(0.5, 0.5) }, ...depthU }),
   };
   // (named, so a profile can say which pass is which)
   for (const [k, mat] of Object.entries(m)) mat.name = `post:${k}`;
-  const targets = [full, half, dof, dof2, tile, tile2, ...down, ...up, mask, rays, ao, ao2, ldr, brush, sheet, ...hist, pick];
+  const targets = [full, half, dof, dof2, tile, tile2, ...down, ...up, mask, rays, ao, ao2, ldr, brush, moved, sheet, ...hist, pick];
   // (hist: which of the two holds the frame before, whether it holds one at all, and how the camera saw the world then)
-  const past = { nightAt: 0, i: 0, ok: false, vp: new THREE.Matrix4(), eye: new THREE.Vector3(), q: new THREE.Quaternion(), at: 0, ray: 0 };
-  return { quad, cam, full, half, dof, dof2, tile, tile2, down, up, mask, rays, ao, ao2, ldr, brush, sheet, sheetU, sheetOk: false, hist, past, pick, m, tri, targets, depthU, cocU, toneU, finishU, paint, steady, tail, warmed: 0, w: 0, h: 0 };
+  const past = { nightAt: 0, i: 0, ok: false, vp: new THREE.Matrix4(), eye: new THREE.Vector3(), q: new THREE.Quaternion(), at: 0, ray: 0, clock: 0 };
+  return { quad, cam, full, half, dof, dof2, tile, tile2, down, up, mask, rays, ao, ao2, ldr, brush, moved, sheet, sheetU, sheetOk: false, hist, past, pick, m, tri, targets, depthU, cocU, toneU, finishU, paint, steady, tail, warmed: 0, w: 0, h: 0 };
 }
 
 const sunV = new THREE.Vector3();
 // every pass, in the order they are made: those every frame needs first
-const WARM = ["half", "ao", "aoBlur", "down", "up", "comp", "paint", "steady", "tile", "tile2", "dof", "tent", "mask", "rays"] as const;
+const WARM = ["half", "ao", "aoBlur", "down", "up", "comp", "paint", "steady", "tile", "tile2", "dof", "tent", "mask", "rays", "shutter"] as const;
 const FIRST = 7; // how many of them a frame cannot be drawn without
 const VP = new THREE.Matrix4();
 
@@ -915,6 +1003,7 @@ export function Post({ level }: { level: number }) {
       p.ldr.setSize(w, h);
       p.sheet.setSize(w, h);
       p.brush.setSize(w >> 1, h >> 1);
+      if (lv >= 1 && p.steady) p.moved.setSize(w, h);
       p.sheetOk = false;
       p.hist.forEach((t) => t.setSize(w, h));
       p.past.ok = false;
@@ -981,11 +1070,17 @@ export function Post({ level }: { level: number }) {
     POST_U.uLinearOut.value = 0;
 
     // the contact shade
-    const aoK = lite ? 0 : postCtl.ao;
+    const clear = out ? 1 : Math.max(0, (1 - F.cover * 1.6) * (1 - F.window));
+    const aoK = lite ? 0 : postCtl.ao * clear;
     if (aoK > 0.01) {
       const u = p.m.ao.uniforms;
       u.uTexel.value.set(1 / w, 1 / h);
       u.uProj.value.set(pc.projectionMatrix.elements[0], pc.projectionMatrix.elements[5]);
+      // the light the shadow is cast by, as the eye sees it, and how much of the light there is comes from it
+      const key = SKY_U.uKeyDir.value;
+      const kl = lum(SKY_U.uKeyCol.value) * THREE.MathUtils.smoothstep(key.y, -0.02, 0.1);
+      SUNV.copy(key).transformDirection(camera.matrixWorldInverse);
+      (u.uSunV.value as THREE.Vector4).set(SUNV.x, SUNV.y, SUNV.z, out ? 0 : (postCtl.sunShade * F.k * clear * kl) / (kl + lum(SKY_U.uSkyCol.value) * 0.8 + 1e-4));
       run(p.m.ao, p.ao);
       p.m.aoBlur.uniforms.uTexel.value.set(1 / p.ao.width, 1 / p.ao.height);
       run(p.m.aoBlur, p.ao2);
@@ -1076,6 +1171,7 @@ export function Post({ level }: { level: number }) {
     (c.uRayCol.value as THREE.Color).copy(SKY_U.uGlow.value).lerp(WHITE, 0.35);
     if (SKY_U.uSunDir.value.y <= -0.06) (c.uRayCol.value as THREE.Color).set(0.6, 0.7, 1.0);
     c.uPx.value.set(1 / w, 1 / h);
+    (c.uGrade.value as THREE.Vector4).set(postCtl.grade.black, postCtl.grade.far, postCtl.grade.curve, postCtl.grade.sat);
     p.finishU.uLook.value = postCtl.look;
     if (p.tail) {
       run(p.m.comp, p.ldr);
@@ -1110,7 +1206,22 @@ export function Post({ level }: { level: number }) {
         p.past.vp.copy(VP);
         p.past.eye.copy(camera.position);
         src = p.hist[next];
+        // (the clock is the scene's own, so the blur is the same length at any frame rate: a film camera's
+        // shutter, a forty-eighth of a second; held back only on screens faster than 120 frames)
+        const dtM = SKY_U.uTime.value - p.past.clock;
+        const open = cut || dtM <= 0.001 || dtM > 0.12 || lv < 1 || postCtl.photo ? 0 : Math.min(2.6, 0.021 / dtM) * postCtl.shutter * F.k;
+        if (open > 0.02) {
+          const mu = p.m.shutter.uniforms;
+          mu.tMap.value = src.texture;
+          (mu.uReproj.value as THREE.Matrix4).copy(u.uReproj.value as THREE.Matrix4);
+          mu.uTexel.value.set(1 / w, 1 / h);
+          mu.uOpen.value = open;
+          mu.uPlaneD.value = F.plane;
+          run(p.m.shutter, p.moved);
+          if (!postCtl.skip.has("post:shutter")) src = p.moved;
+        }
       } else if (out) p.past.ok = false;
+      p.past.clock = SKY_U.uTime.value;
       const stepPx = Math.max(1, h / 1100);
       // (the dabs at half size, when there are any to lay: with the painterly pass on and the paint's strength above nothing)
       const brushed = p.paint && postCtl.brush && postCtl.look > 0.01;

@@ -1386,8 +1386,8 @@ export function FlightUI({ onLand, mobile, flying, onStick }: { onLand: () => vo
         <OnceHint id="fly-touch" at="top-[30%]">
           Drag to look · two-finger tap hides everything
         </OnceHint>
-        {/* where you are: plain type at the top, for a few seconds */}
-        <div className="pointer-events-none absolute inset-x-0 z-30 flex justify-center px-[112px]" style={{ top: `calc(${SAFE.t} + 6px)` }}>
+        {/* where you are: plain type under the row of buttons, for a few seconds */}
+        <div className="pointer-events-none absolute inset-x-0 z-30 flex justify-center px-6" style={{ top: `calc(${SAFE.t} + 64px)` }}>
           {caption}
         </div>
         {/* the stick: only while you fly it yourself */}

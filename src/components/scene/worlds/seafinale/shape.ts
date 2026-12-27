@@ -107,7 +107,7 @@ export const onFace = (s: number, f: number): [number, number] => {
 export const EXIT = { s: -640 * WK, f: 1.25, y: 400 };
 // the doorway, as a pointed arch: half its width, how far its point stands over the way, how far its sides go down
 // (under the water: it is carved into the wave, its feet in the sea and in the face)
-export const FINALE_OPENING: [half: number, rise: number, reach: number] = [230, 440, 300];
+export const FINALE_OPENING: [half: number, rise: number, reach: number] = [230, 440, 440];
 const terrainY = (x: number, z: number) => FINALE_TERRAIN.base + bodyAt(x, z);
 function buildPath() {
   // (a long way in over a quiet sea before the water begins to stand up)

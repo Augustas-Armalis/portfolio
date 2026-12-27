@@ -86,6 +86,9 @@ export type WorldDef = {
   place: "meadow" | "forest" | "sea" | "sky" | "none";
   air: Air | null; // null: the live sky of the visitor's own hour
   fog: [density: number, heightFalloff: number, dissolveFrom?: number, dissolveTo?: number]; // (the last two: see "the far dissolve" in kit.ts)
+  // how the lens grades it: how far the bottom of the picture falls to black, the share of that the far distance keeps,
+  // how much of a filmic curve the tones take, the strength of colour (Post.tsx, postCtl.grade)
+  grade: [black: number, far: number, curve: number, sat: number];
   terrain: Terrain | null;
   water: number | null; // the level of still water, if the world has any
   centre: [number, number];
@@ -324,6 +327,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: "meadow",
     air: null,
     fog: [0.004, 0.05],
+    grade: [0.055, 0.35, 0.28, 1.1],
     terrain: T0,
     water: null,
     // (room to explore: the plane may wander well over a kilometre from the avenue, and high, before the air leans it back)
@@ -347,6 +351,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     // (a cavern three kilometres across: its air is thick enough to lose the far wall and the vault, thin enough that
     // she is seen, a shape in the haze, from the throat a kilometre and a half away)
     fog: [0.00027, 0.0006, 2700, 4300],
+    grade: [0.045, 0.5, 0.16, 1.14],
     // the cave's floor; the cave itself, the figure and the orb are built (worlds/friendship/)
     terrain: FRIEND_TERRAIN,
     water: null,
@@ -372,6 +377,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     air: AIR.sun,
     // (thin air: the bells are first seen from two and a half kilometres, and must stand in the haze, not be lost in it)
     fog: [0.00011, 0.0042],
+    grade: [0.2, 0.4, 0.4, 1.12],
     // a vast open plain, the road across it, the aqueducts and the far city of bells: the land, the way and what
     // the plane flies round are worked out together in sun/shape.ts
     terrain: SUN_TERRAIN,
@@ -394,6 +400,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: "sea",
     air: AIR.rex,
     fog: [0.00004, 0.0009],
+    grade: [0.035, 0.5, 0.22, 1.16],
     // (three kilometres tall: how large he is, the islands, the way round him and the gate at his crown are all worked
     // out together in rex/shape.ts)
     terrain: REX_TERRAIN,
@@ -417,6 +424,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: "sky",
     air: AIR.fairy,
     fog: [0.00016, 0.0022],
+    grade: [0.2, 0.35, 0.4, 1.14],
     // a wide plain of woods and fields, low hills far off; the mountain itself is built, not ground (worlds/fairy/mountain.ts)
     terrain: {
       base: 0,
@@ -484,6 +492,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: "meadow",
     air: AIR.paradise,
     fog: [0.00009, 0.006],
+    grade: [0.24, 0.35, 0.45, 1.14],
     // a round isle in an endless sea: the meadow stands nine metres over the water and falls away through the
     // sand to the sea's bed (the shore is a circle of about 720 m); the steps and the court on them are built,
     // not ground (worlds/paradise/isle.ts)
@@ -561,6 +570,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: "forest",
     air: AIR.gate,
     fog: [0.00015, 0.003],
+    grade: [0.13, 0.45, 0.4, 1.12],
     // a long valley between wooded heights, climbing to the pass; the terrace on the left, the altar on the right
     terrain: {
       base: 0,
@@ -638,6 +648,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: "sea",
     air: AIR.sea,
     fog: [0.00011, 0.004],
+    grade: [0.04, 0.8, 0.28, 1.14],
     // no land at all: the glass of the bay, and the island (worlds/Sea.tsx) lying across it
     terrain: null,
     water: 0,
@@ -698,6 +709,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: "sea",
     air: AIR.seafinale,
     fog: [0.00006, 0.006],
+    grade: [0.08, 0.6, 0.35, 1.14],
     // all water: the great wave is this world's own height field (seafinale/shape.ts), standing a little over
     // the mean sea so the swell has room to run under the plane
     terrain: FINALE_TERRAIN,
@@ -723,6 +735,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     air: AIR.funeral,
     // (thicker air than before: the ranges stand one behind another, each paler, and the far ones are only a breath)
     fog: [0.00036, 0.0042],
+    grade: [0.03, 0.6, 0.1, 0.94],
     // colossal mountains, and the fin of rock the procession's road climbs in three switchbacks to the cave: the
     // land, the road, the path of light beside it and the way in are all worked out together in funeral/land.ts
     terrain: FUNERAL.terrain,
@@ -748,6 +761,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     air: AIR.kings,
     // (the wood has its own mist: worlds/kings/light.ts)
     fog: [0.00002, 0.003],
+    grade: [0.012, 0.6, 0.08, 1.18],
     terrain: {
       base: 0,
       sines: [

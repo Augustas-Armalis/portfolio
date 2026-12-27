@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLSL_NOISE } from "../../shared";
+import { POST_U } from "../../Post";
 import { GLSL_SKY, SKY_U } from "../../sky";
 import { useDisposable } from "../common";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -211,7 +212,7 @@ function lobeGeometry(detail: number) {
 }
 export function makeHeapMaterial(o: { lit?: V3; shade?: V3; rim?: number; drift?: number; rise?: number } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...SKY_U, ...WORLD_U, uLitK: { value: new THREE.Color(...(o.lit ?? [1, 1, 1])) }, uShadeK: { value: new THREE.Color(...(o.shade ?? [1, 1, 1])) }, uRimK: { value: o.rim ?? 1 }, uDrift: { value: o.drift ?? 1 }, uRise: { value: o.rise ?? 0 }, uPart: { value: new THREE.Vector4(0, 0, 0, 0) } },
+    uniforms: { ...POST_U, ...SKY_U, ...WORLD_U, uLitK: { value: new THREE.Color(...(o.lit ?? [1, 1, 1])) }, uShadeK: { value: new THREE.Color(...(o.shade ?? [1, 1, 1])) }, uRimK: { value: o.rim ?? 1 }, uDrift: { value: o.drift ?? 1 }, uRise: { value: o.rise ?? 0 }, uPart: { value: new THREE.Vector4(0, 0, 0, 0) } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld; varying vec3 vN; varying vec3 vObj; varying float vSeed;
       uniform float uTime; uniform float uDrift; uniform float uRise; uniform vec4 uPart;
@@ -233,6 +234,7 @@ export function makeHeapMaterial(o: { lit?: V3; shade?: V3; rim?: number; drift?
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */ `
+      uniform float uLinearOut;
       uniform vec3 uLitK; uniform vec3 uShadeK; uniform float uRimK;
       varying vec3 vWorld; varying vec3 vN; varying vec3 vObj; varying float vSeed;
       ${GLSL_NOISE}
@@ -263,7 +265,8 @@ export function makeHeapMaterial(o: { lit?: V3; shade?: V3; rim?: number; drift?
         col += uGlow * vec3(1.0, 0.86, 0.6) * edge * (0.08 + 0.7 * pow(through, 2.0)) * uRimK;
         // far off they go into the air's own colour, ranks of them, paler and paler
         col = mix(col, airCol(dir) + uGlow * pow(max(dot(dir, uSunDir), 0.0), 8.0) * 0.25, clamp(airAmt(vWorld) * 0.9 + smoothstep(1500.0, 2900.0, dist) * 0.5, 0.0, 1.0));
-        gl_FragColor = vec4(col, 1.0);
+        // (alpha under 1 into the lens says: a soft body, no hard shadow lies on it. Post.tsx)
+        gl_FragColor = vec4(col, 1.0 - 0.45 * uLinearOut);
         ${END}
       }`,
   });
