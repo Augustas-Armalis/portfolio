@@ -39,20 +39,15 @@ const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 //
 // Levels: 0 = off (the scene is drawn straight to the screen, as before),
 // 1 = occlusion + bloom + grade + grain (depth of field while the camera is
-// held, and in flight the softening of what comes right up to the lens),
+// held),
 // 2 = everything, 3 = everything with more taps.
 //
 // The lens, by place:
 // - At the desk it is a real thin lens focused on what is being looked at (Room sets focus, aperture and strength):
 //   the subject and what stands with it are crisp, and the field behind falls away softly, as it did in the first
 //   build of the lens. On at every level that has a lens (Medium and up).
-// - In flight there is no single plane to focus on (the paper plane is a metre and a half away, the thing flown
-//   toward a kilometre). The plane, the ground under it and the whole middle distance are sharp; far away the
-//   picture softens a little, ramping slowly with distance (it begins some hundreds of metres out and is only a
-//   circle of a pixel or two at the horizon: a smoothness, never a smear, and never on the sky's own stars), and
-//   whatever comes right up to the glass softens too. Distance itself is told by the air (kit.ts: haze, the far
-//   dissolve). `postCtl.flight` holds its strength (Plane.tsx eases it in and out) and where the softness begins;
-//   a world may name its `subject` (a point): the softness then never begins nearer than a little past it.
+// - In flight there is no single plane to focus on, and nothing is blurred: neither by distance (the air tells it:
+//   kit.ts, haze and the far dissolve) nor by speed. Both were drawn once; they cost every frame and smeared the picture.
 // - In the camera's photo mode the visitor holds the lens: focus, aperture and focal length do what they do.
 //
 // Antialiasing: the scene is drawn into a multisampled target (4 samples with a mouse, 2 on a phone), and what
@@ -120,14 +115,12 @@ export const postCtl = {
   grade: { black: 0.1, far: 0.3, curve: 0.3, sat: 1.08 },
   // what stands between a surface and the sun shades it (worked out from the depth, in flight): 0..1
   sunShade: 1.25,
-  // the shutter, in flight: 1 = a film camera's, open for a forty-eighth of a second, 0 = none (Room shuts it for reduced motion)
-  shutter: 1,
+  samples: 0, // samples an edge (0: chosen by the size of the picture)
   steadyClip: 1.25, // how many deviations of the colours round a pixel the past may lie from their middle
-  // In flight: `k` 0..1 the strength of the flight's lens (Plane.tsx eases it in after take-off and out on landing),
-  // `from` the distance in metres at which the far softness begins (it is full only at eight times that), `subject`
-  // a point a world wants kept clear of it, `plane` how far from the eye the plane flies, `cover` 0..1 how much of
-  // the view is closed by cloud or foam (nothing behind it is shaded: the shade would lie on the cloud), `window` the same for a gate's window near by.
-  flight: { k: 0, from: 420, subject: null as THREE.Vector3 | null, plane: 1.5, cover: 0, window: 0 },
+  // In flight: `k` 0..1 the strength of the sun's shade there (Plane.tsx eases it in after take-off and out on landing),
+  // `cover` 0..1 how much of the view is closed by cloud or foam (nothing behind it is shaded: the shade would lie on the
+  // cloud), `window` the same for a gate's window near by.
+  flight: { k: 0, cover: 0, window: 0 },
   // names of passes to leave out ('post:ao', 'post:rays', ...), for profiling: a skipped pass leaves its target as it was
   skip: new Set<string>(),
   // where the scene itself is drawn (null: straight to the screen), for whoever warms shaders ahead of time
@@ -164,15 +157,8 @@ float viewZ(vec2 uv){ float d = texture2D(tDepth, uv).x; float z = d * 2.0 - 1.0
 // a fraction of the frame's height; the result is in units of that largest
 // radius. uBand is the slice either side of the plane that stays dead sharp.
 const GLSL_COC = /* glsl */ `
-uniform float uFocus; uniform float uCocK; uniform float uBand; uniform float uMaxC; uniform vec3 uFly; uniform float uBack;
+uniform float uFocus; uniform float uCocK; uniform float uBand; uniform float uMaxC; uniform float uBack;
 float cocAt(float z){
-  // the flight's lens (uFly: its strength, the largest far circle and the largest near one, in units of uMaxC;
-  // uFocus: where the far softness begins; uBand: the lens's far plane, beyond which is sky and left alone)
-  if (uFly.x > 0.0) {
-    float far = z > uBand ? 0.0 : smoothstep(uFocus, uFocus * 8.0, z) * uFly.y;
-    float near = (1.0 - smoothstep(0.3, 0.62, z)) * uFly.z;
-    return (far - near) * uFly.x;
-  }
   float x = 1.0 - uFocus / max(z, 0.01);
   float m = max(abs(x) - uBand, 0.0) / (1.0 - uBand);
   // (uBack: how much of the blur behind the subject is let through: all of it in the photo mode, a softer share at the desk)
@@ -242,16 +228,13 @@ void main(){
 
 // the largest circle in front of (r) and behind (g) the plane inside each tile
 const TILE = /* glsl */ `
-varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; uniform int uT; uniform int uStep;
+varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; uniform int uT;
 void main(){
-  // (uStep 2: four texels at a time, read at their shared corner. In flight, where every circle is a pixel or two
-  // and changes slowly over the frame, that finds the same largest one for a quarter of the reads)
   vec2 base = floor(gl_FragCoord.xy) * float(uT);
   float near = 0.0; float far = 0.0;
-  float at = 0.5 * float(uStep);
-  for (int y = 0; y < 32; y += uStep) { if (y >= uT) break;
-    for (int x = 0; x < 32; x += uStep) { if (x >= uT) break;
-      float a = texture2D(tMap, (base + vec2(float(x), float(y)) + at) * uTexel).a;
+  for (int y = 0; y < 32; y++) { if (y >= uT) break;
+    for (int x = 0; x < 32; x++) { if (x >= uT) break;
+      float a = texture2D(tMap, (base + vec2(float(x), float(y)) + 0.5) * uTexel).a;
       near = max(near, -a); far = max(far, a);
     }
   }
@@ -750,37 +733,6 @@ void main(){
   gl_FragColor = vec4(mix(c.rgb, h, k), c.a);
 }`;
 
-// The shutter. In flight each point of the world is smeared along the way it crossed the frame while the shutter was
-// open (from its depth and the camera's own movement, as the steadying reads it), so speed is seen: the ground
-// streams, the far hills stand. The plane and its trail, which fly with the eye, stay sharp, and are never
-// smeared into the world behind them.
-const SHUTTER = /* glsl */ `
-varying vec2 vUv; uniform sampler2D tMap; uniform mat4 uReproj; uniform vec2 uTexel; uniform float uOpen; uniform float uPlaneD;
-${GLSL_DEPTH}
-float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-float world(float z){ return smoothstep(uPlaneD * 1.5 + 1.0, uPlaneD * 2.5 + 4.0, z); }
-void main(){
-  vec4 c = texture2D(tMap, vUv);
-  gl_FragColor = c;
-  float d = texture2D(tDepth, vUv).x;
-  float own = world(viewZ(vUv));
-  if (own <= 0.0) return;
-  vec4 pc = uReproj * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
-  if (pc.w <= 0.0) return;
-  vec2 v = (vUv - (pc.xy / pc.w * 0.5 + 0.5)) * uOpen * own;
-  float px = length(v / uTexel);
-  if (px < 0.8) return;
-  v *= min(1.0, 0.03 / (px * uTexel.y));
-  float j = ign(gl_FragCoord.xy) - 0.5;
-  vec3 acc = c.rgb; float w = 1.0;
-  for (int i = 0; i < TAPS; i++) {
-    vec2 uv = clamp(vUv + v * ((float(i) + 0.5 + j) / float(TAPS) - 0.5), vec2(0.001), vec2(0.999));
-    float k = world(viewZ(uv));
-    acc += texture2D(tMap, uv).rgb * k; w += k;
-  }
-  gl_FragColor.rgb = acc / w;
-}`;
-
 // distance under one point of the frame, packed into 24 bits
 const PICK = /* glsl */ `
 varying vec2 vUv; uniform vec2 uPoint;
@@ -818,14 +770,13 @@ function build(level: number) {
   const ao2 = new THREE.WebGLRenderTarget(4, 4, hdr);
   const ldr = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
   const brush = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
-  const moved = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
   // the sheet of paper and the vignette, worked out once a size (see GLSL_SHEET)
   const sheet = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   // the frame before, and the one being made (they change places every frame)
   const hist = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }));
   const pick = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const depthU = { tDepth: { value: full.depthTexture }, uNear: { value: 0.01 }, uFar: { value: 3000 } };
-  const cocU = { uFocus: { value: 2 }, uCocK: { value: 0 }, uBand: { value: 0.3 }, uMaxC: { value: MAX_C }, uFly: { value: new THREE.Vector3(0, 0, 0) }, uBack: { value: 1 } };
+  const cocU = { uFocus: { value: 2 }, uCocK: { value: 0 }, uBand: { value: 0.3 }, uMaxC: { value: MAX_C }, uBack: { value: 1 } };
   const toneU = { uExposure: { value: 1 } };
   const finishU = { uTime: SKY_U.uTime, uLook: { value: 1 }, tSheet: { value: sheet.texture } };
   const sheetU = { uRes: { value: new THREE.Vector2(1, 1) } };
@@ -838,18 +789,18 @@ function build(level: number) {
   const dofU = () => ({ tMap: { value: half.texture }, tTile: { value: tile2.texture }, uTexel: { value: new THREE.Vector2() }, uMaxR: { value: 5 } });
   const m = {
     half: pass(HALF, { tMap: { value: full.texture }, uTexel: { value: new THREE.Vector2() }, ...depthU, ...cocU, ...toneU }),
-    tile: pass(TILE, { tMap: { value: half.texture }, uTexel: { value: new THREE.Vector2() }, uT: { value: 8 }, uStep: { value: 1 } }),
+    tile: pass(TILE, { tMap: { value: half.texture }, uTexel: { value: new THREE.Vector2() }, uT: { value: 8 } }),
     tile2: pass(TILE2, { tMap: { value: tile.texture }, uTexel: { value: new THREE.Vector2() } }),
-    dof: pass(DOF, dofU(), { TAPS: level >= 3 ? 36 : 22 }),
+    dof: pass(DOF, dofU(), { TAPS: level >= 3 ? 28 : 20 }),
     // the camera in the hand, and the photograph itself: a rounder, quieter blur
     dofHi: pass(DOF, dofU(), { TAPS: level >= 2 ? 64 : 36 }),
     tent: pass(TENT, { tMap: { value: dof.texture }, uTexel: { value: new THREE.Vector2() } }),
-    ao: pass(AO, { uTexel: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 0.07 }, uSunV: { value: new THREE.Vector4(0, 1, 0, 0) }, ...depthU }, { TAPS: level >= 3 ? 16 : level >= 2 ? 12 : 8, STEPS: level >= 3 ? 22 : level >= 2 ? 16 : 10 }),
+    ao: pass(AO, { uTexel: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 0.07 }, uSunV: { value: new THREE.Vector4(0, 1, 0, 0) }, ...depthU }, { TAPS: level >= 3 ? 12 : level >= 2 ? 10 : 8, STEPS: level >= 3 ? 16 : level >= 2 ? 12 : 10 }),
     aoBlur: pass(AO_BLUR, { tMap: { value: ao.texture }, uTexel: { value: new THREE.Vector2() } }),
     down: pass(DOWN, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uThresh: { value: 0 } }),
     up: pass(UP, { tLow: { value: null }, tHigh: { value: null }, uTexel: { value: new THREE.Vector2() } }),
     mask: pass(MASK, { tMap: { value: half.texture }, tDepth: { value: full.depthTexture } }),
-    rays: pass(RAYS, { tMap: { value: mask.texture }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } }, { TAPS: level >= 3 ? 44 : 28 }),
+    rays: pass(RAYS, { tMap: { value: mask.texture }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } }, { TAPS: level >= 3 ? 30 : 22 }),
     comp: pass(
       COMPOSITE,
       {
@@ -880,20 +831,19 @@ function build(level: number) {
     brush: pass(BRUSH, { tMap: { value: ldr.texture }, uTexel: { value: new THREE.Vector2() }, uStep: { value: 1 }, uPaintZ: { value: new THREE.Vector2(7, 30) }, ...depthU }),
     paint: pass(PAINT, { tMap: { value: ldr.texture }, tBrush: { value: brush.texture }, uBrush: { value: 0 }, uTexel: { value: new THREE.Vector2() }, uStep: { value: 1 }, uPaint: { value: paint ? 0.5 : 0 }, uPaintZ: { value: new THREE.Vector2(7, 30) }, ...depthU, ...finishU }),
     sheet: pass(SHEET, sheetU),
-    shutter: pass(SHUTTER, { tMap: { value: hist[0].texture }, uReproj: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() }, uOpen: { value: 0 }, uPlaneD: { value: 1.5 }, ...depthU }, { TAPS: level >= 2 ? 9 : 5 }),
     pick: pass(PICK, { uPoint: { value: new THREE.Vector2(0.5, 0.5) }, ...depthU }),
   };
   // (named, so a profile can say which pass is which)
   for (const [k, mat] of Object.entries(m)) mat.name = `post:${k}`;
-  const targets = [full, half, dof, dof2, tile, tile2, ...down, ...up, mask, rays, ao, ao2, ldr, brush, moved, sheet, ...hist, pick];
+  const targets = [full, half, dof, dof2, tile, tile2, ...down, ...up, mask, rays, ao, ao2, ldr, brush, sheet, ...hist, pick];
   // (hist: which of the two holds the frame before, whether it holds one at all, and how the camera saw the world then)
-  const past = { nightAt: 0, i: 0, ok: false, vp: new THREE.Matrix4(), eye: new THREE.Vector3(), q: new THREE.Quaternion(), at: 0, ray: 0, clock: 0 };
-  return { quad, cam, full, half, dof, dof2, tile, tile2, down, up, mask, rays, ao, ao2, ldr, brush, moved, sheet, sheetU, sheetOk: false, hist, past, pick, m, tri, targets, depthU, cocU, toneU, finishU, paint, steady, tail, warmed: 0, w: 0, h: 0 };
+  const past = { nightAt: 0, i: 0, ok: false, vp: new THREE.Matrix4(), eye: new THREE.Vector3(), q: new THREE.Quaternion(), at: 0, ray: 0 };
+  return { quad, cam, full, half, dof, dof2, tile, tile2, down, up, mask, rays, ao, ao2, ldr, brush, sheet, sheetU, sheetOk: false, hist, past, pick, m, tri, targets, depthU, cocU, toneU, finishU, paint, steady, tail, warmed: 0, w: 0, h: 0 };
 }
 
 const sunV = new THREE.Vector3();
 // every pass, in the order they are made: those every frame needs first
-const WARM = ["half", "ao", "aoBlur", "down", "up", "comp", "paint", "steady", "tile", "tile2", "dof", "tent", "mask", "rays", "shutter"] as const;
+const WARM = ["half", "ao", "aoBlur", "down", "up", "comp", "paint", "steady", "tile", "tile2", "dof", "tent", "mask", "rays"] as const;
 const FIRST = 7; // how many of them a frame cannot be drawn without
 const VP = new THREE.Matrix4();
 
@@ -936,7 +886,8 @@ export function Post({ level }: { level: number }) {
     }
     probeN.n++;
     const young = performance.now() - probeN.born < 9000;
-    if (probeN.n % (young ? 4 : 20) !== 0 || getQualityChoice() !== "auto") return;
+    // (each look holds the page up until the card is done, a frame or two lost: often behind the first seconds, rarely after)
+    if (probeN.n % (young ? 4 : 240) !== 0 || getQualityChoice() !== "auto") return;
     const g = gl.getContext();
     g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, probeN.px);
     reportGpu(performance.now() - t0);
@@ -970,31 +921,21 @@ export function Post({ level }: { level: number }) {
     // the lens: focal length from the field of view, then the thin-lens circle at infinity
     // (a phone at the middle level keeps its frame rate: its lens blurs only in the photo mode, as before)
     const lensOn = lv >= 2 || postCtl.photo || !COARSE;
-    // (the light lens of Low: no depth of field but the photo mode's, no occlusion, no flight lens)
+    // (the light lens of Low: no depth of field but the photo mode's, no occlusion)
     const lite = lv < 1;
     const dofOn = lensOn && (!lite || postCtl.photo) ? postCtl.dof : 0;
     const focal = postCtl.sensor / 2 / Math.tan(THREE.MathUtils.degToRad(pc.fov ?? 40) / 2); // mm
     const focusMm = Math.max(postCtl.focus * 1000, focal * 1.5);
-    let cocK = dofOn > 0.01 ? (0.5 * ((focal * focal) / (Math.max(1, postCtl.aperture) * (focusMm - focal))) * dofOn) / postCtl.sensor : 0;
-    // the flight's lens (see the top of this file): only while no other lens is at work
-    let focusM = postCtl.focus;
-    let band = postCtl.band;
+    const cocK = dofOn > 0.01 ? (0.5 * ((focal * focal) / (Math.max(1, postCtl.aperture) * (focusMm - focal))) * dofOn) / postCtl.sensor : 0;
     const F = postCtl.flight;
-    const fly = !lite && lensOn && cocK === 0 && F.k > 0.01 && !postCtl.photo && !out;
-    if (fly) {
-      focusM = F.from;
-      if (F.subject) focusM = Math.max(focusM, F.subject.distanceTo(camera.position) * 1.25 + 30);
-      band = pc.far * 0.96;
-      // (any circle at all turns the gather on; the flight's own sizes are in uFly)
-      cocK = MAX_C * 0.4;
-    }
     const maxR = Math.max(2, (MAX_C * h) / 2); // largest radius in half-res pixels
     const T = Math.min(32, Math.max(4, Math.ceil(maxR)));
     if (w !== p.w || h !== p.h) {
       p.w = w;
       p.h = h;
-      // (four samples an edge up to three million pixels; over that the pixels are small enough, and the frame dear enough, for two)
-      const want = COARSE || w * h > 3e6 ? 2 : 4;
+      // (four samples an edge while the pixels are large; on a sharp screen they are small enough, and the steadying smooths
+      // what is left, for two)
+      const want = postCtl.samples || (COARSE || w * h > 3e6 ? 2 : 4);
       if (p.full.samples !== want) {
         p.full.samples = want;
         p.full.dispose();
@@ -1003,7 +944,6 @@ export function Post({ level }: { level: number }) {
       p.ldr.setSize(w, h);
       p.sheet.setSize(w, h);
       p.brush.setSize(w >> 1, h >> 1);
-      if (lv >= 1 && p.steady) p.moved.setSize(w, h);
       p.sheetOk = false;
       p.hist.forEach((t) => t.setSize(w, h));
       p.past.ok = false;
@@ -1047,14 +987,12 @@ export function Post({ level }: { level: number }) {
     }
     p.depthU.uNear.value = pc.near;
     p.depthU.uFar.value = pc.far;
-    p.cocU.uFocus.value = focusM;
-    // far: at most a circle of about a pixel and a half at 700 lines; near: about three times that
-    p.cocU.uFly.value.set(fly ? F.k : 0, 0.13, 0.4);
+    p.cocU.uFocus.value = postCtl.focus;
     // (the whole of the lens's blur behind the subject, at the desk too: let through at 0.4 it was a circle of two
     // pixels on the far field, no depth of field anyone could see. The aperture Room sets keeps it a soft field, not a smear)
     p.cocU.uBack.value = 1;
     p.cocU.uCocK.value = cocK;
-    p.cocU.uBand.value = band;
+    p.cocU.uBand.value = postCtl.band;
     p.toneU.uExposure.value = gl.toneMappingExposure * postCtl.exposure;
 
     if (!p.sheetOk) {
@@ -1093,7 +1031,6 @@ export function Post({ level }: { level: number }) {
       const ht = p.m.tile.uniforms;
       ht.uTexel.value.set(1 / p.half.width, 1 / p.half.height);
       ht.uT.value = T;
-      ht.uStep.value = fly ? 2 : 1;
       p.m.comp.uniforms.uTileT.value = T * 2;
       run(p.m.tile, p.tile);
       p.m.tile2.uniforms.uTexel.value.set(1 / p.tile.width, 1 / p.tile.height);
@@ -1206,22 +1143,7 @@ export function Post({ level }: { level: number }) {
         p.past.vp.copy(VP);
         p.past.eye.copy(camera.position);
         src = p.hist[next];
-        // (the clock is the scene's own, so the blur is the same length at any frame rate: a film camera's
-        // shutter, a forty-eighth of a second; held back only on screens faster than 120 frames)
-        const dtM = SKY_U.uTime.value - p.past.clock;
-        const open = cut || dtM <= 0.001 || dtM > 0.12 || lv < 1 || postCtl.photo ? 0 : Math.min(2.6, 0.021 / dtM) * postCtl.shutter * F.k;
-        if (open > 0.02) {
-          const mu = p.m.shutter.uniforms;
-          mu.tMap.value = src.texture;
-          (mu.uReproj.value as THREE.Matrix4).copy(u.uReproj.value as THREE.Matrix4);
-          mu.uTexel.value.set(1 / w, 1 / h);
-          mu.uOpen.value = open;
-          mu.uPlaneD.value = F.plane;
-          run(p.m.shutter, p.moved);
-          if (!postCtl.skip.has("post:shutter")) src = p.moved;
-        }
       } else if (out) p.past.ok = false;
-      p.past.clock = SKY_U.uTime.value;
       const stepPx = Math.max(1, h / 1100);
       // (the dabs at half size, when there are any to lay: with the painterly pass on and the paint's strength above nothing)
       const brushed = p.paint && postCtl.brush && postCtl.look > 0.01;

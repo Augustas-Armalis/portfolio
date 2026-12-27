@@ -5,13 +5,14 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { HOME_GATE_Z } from "./flightPath";
 import { GLSL_AIR, WORLD_U, groundGLSL, type GroundPalette, type V3 } from "./worlds/kit";
-import { ORIGIN, groundAt, heightGLSL, voyage, type WorldDef } from "./worlds/voyage";
+import { ORIGIN, eyeOf, groundAt, heightGLSL, voyage, type WorldDef } from "./worlds/voyage";
 import { FIELD_GROW } from "./later";
 import { DESK, GLSL_NOISE, GLSL_PATH, GLSL_SKY, pathW, pathX, SNOW, winter } from "./shared";
 import { SKY_U } from "./sky";
 import { GLSL_DESK_SHADOW } from "./World";
 import { GLSL_PATHS, deskPk } from "./home/journey";
-import { GLSL_FIELD, GLSL_HOME_AIR, GLSL_LAND, HOLD, HOME_U, timed } from "./home/land";
+import { GLSL_FIELD, GLSL_HOME_AIR, GLSL_LAND, HOLD, HOME_U, landH, timed } from "./home/land";
+import { cutField } from "./patches";
 
 // Instanced grass blades (after Ghost of Tsushima / al-ro / Codrops):
 // - each blade is a tapered strip bent along a constant-length arc
@@ -46,13 +47,32 @@ function bladeGeometry(SEG = 3) {
 
 // Rings overlap and cross-fade (blades shrink to nothing at a ring's edge) so
 // density and blade width change without a visible seam.
-type Ring = { seg?: number; far?: boolean; count: number; rMin: number; rMax: number; width: number; height: [number, number]; fadeIn?: [number, number]; fadeOut?: [number, number]; linear?: boolean; grow?: number; wrap?: number; inner?: boolean; walk?: boolean };
+type Ring = { seg?: number; far?: boolean; count: number; rMin: number; rMax: number; width: number; height: [number, number]; fadeIn?: [number, number]; fadeOut?: [number, number]; linear?: boolean; grow?: number; wrap?: number; inner?: boolean; walk?: boolean; cells: number };
 const sstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
-function scatter(g: THREE.InstancedBufferGeometry, ring: Ring, seed: number) {
+// the main path near the desk, measured once on a grid of a seventh of a metre and read between its points: measured for
+// each blade by itself it was the longest single piece of work behind the loader
+let pkGrid: Float32Array | null = null;
+const PK = { x: -14, z: -20, step: 0.15, w: 129, h: 149 };
+function nearPk(x: number, z: number) {
+  if (!pkGrid) {
+    pkGrid = new Float32Array(PK.w * PK.h);
+    for (let j = 0; j < PK.h; j++) for (let i = 0; i < PK.w; i++) pkGrid[j * PK.w + i] = Math.min(50, deskPk(PK.x + i * PK.step, Math.min(PK.z + j * PK.step, 2)));
+  }
+  const u = (x - PK.x) / PK.step;
+  const v = (z - PK.z) / PK.step;
+  const i = Math.min(PK.w - 2, u | 0);
+  const j = Math.min(PK.h - 2, v | 0);
+  const fx = u - i;
+  const fy = v - j;
+  const k = j * PK.w + i;
+  return (pkGrid[k] * (1 - fx) + pkGrid[k + 1] * fx) * (1 - fy) + (pkGrid[k + PK.w] * (1 - fx) + pkGrid[k + PK.w + 1] * fx) * fy;
+}
+
+function scatter(ring: Ring, seed: number) {
   let s = seed;
   // (the same sequence as (s * 16807) % 2147483647, without the slow float remainder: this runs some ten
   // million times while the field is laid out)
@@ -91,7 +111,7 @@ function scatter(g: THREE.InstancedBufferGeometry, ring: Ring, seed: number) {
     const pz = off[i * 3 + 1];
     const px0 = off[i * 3];
     // (the main path, measured only where it can be near: the blades round the desk, not the whole field)
-    const onPath = Math.min(pz > -2 ? Math.abs(px0 - pathX(pz)) / pathW(pz) : 1e3, pz < 2 && pz > -20 && px0 > -14 && px0 < 5 ? deskPk(px0, pz) : 1e3);
+    const onPath = Math.min(pz > -2 ? Math.abs(px0 - pathX(pz)) / pathW(pz) : 1e3, pz < 2 && pz > -20 && px0 > -14 && px0 < 5 ? nearPk(px0, pz) : 1e3);
     // (the grass thins toward the path by there being fewer blades, each still a whole blade: short dark stubs
     // standing in the sand read as dirt)
     const pathK = sstep(0.5, 1.2, onPath);
@@ -115,11 +135,13 @@ function scatter(g: THREE.InstancedBufferGeometry, ring: Ring, seed: number) {
       }
     }
   }
-  g.setAttribute("aOffset", new THREE.InstancedBufferAttribute(off, 3));
-  g.setAttribute("aShape", new THREE.InstancedBufferAttribute(shp, 4));
-  g.instanceCount = ring.count;
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ring.wrap ? 1e5 : ring.rMax + 2);
+  return { off, shp };
 }
+// the order blades go in as a tile thins with distance: the shader's own test (keepD), so a patch sends only those it would keep
+const thinning = (off: Float32Array, shp: Float32Array) => (i: number) => {
+  const v = off[i * 3 + 2] * 5.123 + shp[i * 4 + 1] * 997;
+  return v - Math.floor(v);
+};
 
 // the fine tile that travels with the plane, and the wide one round it
 const INNER_TILE = 44;
@@ -351,42 +373,52 @@ export function Grass({ mobile, wind, fogDensity, density = 1, part }: { mobile:
       ((mobile
         ? [
             // (a phone's blades by the desk are cut in two pieces, not three: at its size no one can tell, and it is two fifths fewer triangles)
-            { seg: 2, count: Math.round(95000 * density), rMin: 0, rMax: 15, width: 0.013 / Math.sqrt(density), grow: 0.2, height: [0.2, 0.44], linear: true, fadeOut: [9, 15] },
-            { seg: 2, count: Math.round(30000 * density), rMin: 0, rMax: 0, wrap: 76, width: 0.06 / Math.sqrt(density), height: [0.22, 0.46] },
-            { seg: 2, count: Math.round(34000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, inner: true, width: 0.045 / Math.sqrt(density), height: [0.24, 0.5] },
-            { count: Math.round(40000 * density), rMin: 0, rMax: 0, wrap: 18, walk: true, width: 0.022 / Math.sqrt(density), height: [0.2, 0.44] },
-            { seg: 1, far: true, count: Math.round(50000 * density), rMin: 0, rMax: 0, wrap: 280, width: 0.34 / Math.sqrt(density), height: [0.3, 0.56] },
+            { seg: 2, count: Math.round(95000 * density), rMin: 0, rMax: 15, width: 0.013 / Math.sqrt(density), grow: 0.2, height: [0.2, 0.44], linear: true, fadeOut: [9, 15], cells: 8 },
+            { seg: 2, count: Math.round(30000 * density), rMin: 0, rMax: 0, wrap: 76, cells: 8, width: 0.06 / Math.sqrt(density), height: [0.22, 0.46] },
+            { seg: 2, count: Math.round(34000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, cells: 7, inner: true, width: 0.045 / Math.sqrt(density), height: [0.24, 0.5] },
+            { count: Math.round(40000 * density), rMin: 0, rMax: 0, wrap: 18, cells: 4, walk: true, width: 0.022 / Math.sqrt(density), height: [0.2, 0.44] },
+            { seg: 1, far: true, count: Math.round(50000 * density), rMin: 0, rMax: 0, wrap: 280, cells: 10, width: 0.34 / Math.sqrt(density), height: [0.3, 0.56] },
           ]
         : [
-            { count: Math.round(160000 * density), rMin: 0, rMax: 16, width: 0.013 / Math.sqrt(density), grow: 0.17, height: [0.2, 0.44], linear: true, fadeOut: [9, 16] },
-            { seg: 2, count: Math.round(145000 * density), rMin: 0, rMax: 0, wrap: 104, width: 0.05 / Math.sqrt(density), height: [0.22, 0.46] },
-            { seg: 2, count: Math.round(100000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, inner: true, width: 0.034 / Math.sqrt(density), height: [0.24, 0.5] },
-            { count: Math.round(120000 * density), rMin: 0, rMax: 0, wrap: 18, walk: true, width: 0.015 / Math.sqrt(density), height: [0.2, 0.44] },
+            { count: Math.round(160000 * density), rMin: 0, rMax: 16, width: 0.013 / Math.sqrt(density), grow: 0.17, height: [0.2, 0.44], linear: true, fadeOut: [9, 16], cells: 10 },
+            { seg: 2, count: Math.round(145000 * density), rMin: 0, rMax: 0, wrap: 104, cells: 10, width: 0.05 / Math.sqrt(density), height: [0.22, 0.46] },
+            { seg: 2, count: Math.round(100000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, cells: 7, inner: true, width: 0.034 / Math.sqrt(density), height: [0.24, 0.5] },
+            { count: Math.round(120000 * density), rMin: 0, rMax: 0, wrap: 18, cells: 4, walk: true, width: 0.015 / Math.sqrt(density), height: [0.2, 0.44] },
             // the far field: single broad triangles out to two hundred metres, so the meadow is grass as far as it is seen
-            { seg: 1, far: true, count: Math.round(230000 * density), rMin: 0, rMax: 0, wrap: 420, width: 0.3 / Math.sqrt(density), height: [0.3, 0.58] },
+            { seg: 1, far: true, count: Math.round(230000 * density), rMin: 0, rMax: 0, wrap: 420, cells: 12, width: 0.3 / Math.sqrt(density), height: [0.3, 0.58] },
           ]) as Ring[])
         .map((r, i) => ({ ...r, seed: 1234 + i * 97 }))
         .filter((r) => !part || (part === "near") === (!r.far && !r.walk && !r.inner)),
     [mobile, density, part],
   );
   const mats = useMemo(() => rings.map((r) => makeGrassMaterial(fogDensity, r.wrap ?? 0, !!r.inner, !!r.walk, !!r.far)), [fogDensity, rings]);
-  const geos = useMemo(
+  const fields = useMemo(
     () =>
-      rings.map((r) => {
-        const g = bladeGeometry(r.seg ?? 3);
-        timed("grass", () => scatter(g, r, r.seed));
-        return g;
-      }),
-    [rings],
+      rings.map((r, i) =>
+        timed("grass", () => {
+          const { off, shp } = scatter(r, r.seed);
+          return cutField({
+            off,
+            shp,
+            count: r.count,
+            tile: r.wrap ?? 0,
+            span: r.wrap ?? r.rMax * 2,
+            cells: r.cells,
+            rank: thinning(off, shp),
+            // (round the desk, a blade more than a few steps off is a few pixels wide: one bend is enough for it)
+            blade: (middle) => bladeGeometry(!r.wrap && middle > 5 ? 2 : (r.seg ?? 3)),
+            material: mats[i],
+            ground: landH,
+          });
+        }),
+      ),
+    [rings, mats],
   );
-  const near = useRef<THREE.Mesh>(null);
-  const fine = useRef<THREE.Mesh>(null);
-  const walk = useRef<THREE.Mesh>(null);
   const innerOn = useRef(0);
   const walkOn = useRef(0);
   const lastCam = useRef(new THREE.Vector2());
   const warmed = useRef(0);
-  useEffect(() => () => geos.forEach((g) => g.dispose()), [geos]);
+  useEffect(() => () => fields.forEach((f) => f.dispose()), [fields]);
   useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);
   useFrame(({ camera }, dt) => {
     // (while the world is held behind the loader no frame counts: the warming draws below must really be drawn)
@@ -408,27 +440,40 @@ export function Grass({ mobile, wind, fogDensity, density = 1, part }: { mobile:
     // over its own range. Coming down, the grass thickens under the eye instead of all being there from a kilometre up.
     const hy = camera.position.y;
     const sm = THREE.MathUtils.smoothstep;
-    rings.forEach((r, i) => {
-      const k = r.walk ? 1 : r.far ? 1 - sm(hy, 110, 300) : r.wrap ? 1 - sm(hy, 38, 125) : 1 - sm(hy, 16, 58);
-      geos[i].instanceCount = Math.round(r.count * k);
-    });
     mats.forEach((m) => {
       m.uniforms.uWind.value = wind;
       m.uniforms.uCenter.value.set(camera.position.x, camera.position.z);
       m.uniforms.uInnerOn.value = innerOn.current;
       m.uniforms.uWalkOn.value = walkOn.current;
     });
-    if (walk.current) walk.current.visible = warmed.current < 12 || walkOn.current > 0;
-    // the fine blades round the desk aren't drawn once the plane has left them behind
     // (for the first frames every tile is drawn, blades at nothing: their shaders are made behind the loader, not mid-descent)
     const warm = warmed.current++ < 12;
-    if (near.current) near.current.visible = warm || d2 < 70 * 70;
-    if (fine.current) fine.current.visible = warm || innerOn.current > 0;
+    rings.forEach((r, i) => {
+      const f = fields[i];
+      // the fine blades round the desk aren't drawn once the plane has left them behind
+      f.group.visible = warm || (r.walk ? walkOn.current > 0 : r.inner ? innerOn.current > 0 : r.wrap ? true : d2 < 70 * 70);
+      if (!f.group.visible) return;
+      const k = r.walk ? 1 : r.far ? 1 - sm(hy, 110, 300) : r.wrap ? 1 - sm(hy, 38, 125) : 1 - sm(hy, 16, 58);
+      const T = r.wrap ?? 0;
+      // (what the shader makes of a patch as a whole, worked out once here: nothing of it is left past the tile's rim, nor
+      // where a finer tile has taken its place; and far off the shader keeps only so many of its blades)
+      f.place(camera.position.x, camera.position.z, (near, far, px, pz, half) => {
+        if (!T) return k;
+        if (near > T * 0.485) return 0;
+        if (r.far) return far < 27 ? 0 : k * (0.02 + 1 - 0.58 * sm(near, 70, 190));
+        if (Math.hypot(Math.abs(px) + half, Math.abs(pz) + half) < 8) return 0;
+        if (r.walk) return k;
+        if (walkOn.current > 0.999 && far < 4.5) return 0;
+        if (r.inner) return k;
+        if (innerOn.current > 0.999 && far < INNER_TILE * 0.3) return 0;
+        return k * (0.02 + 1 - 0.45 * sm(near, 26, 48));
+      });
+    });
   });
   return (
     <>
-      {geos.map((g, i) => (
-        <mesh key={i} ref={!rings[i].wrap ? near : rings[i].walk ? walk : rings[i].inner ? fine : undefined} geometry={g} material={mats[i]} frustumCulled={false} />
+      {fields.map((f, i) => (
+        <primitive key={i} object={f.group} />
       ))}
     </>
   );
@@ -478,8 +523,13 @@ function makeWorldGrassMaterial(def: WorldDef, pal: GroundPalette, tile: number,
         float yaw = aOffset.z;
         float dc = length(root - uCenter);
         float lod = 1.0 - smoothstep(uTile * 0.34, uTile * 0.49, dc);
+        float aWiden = 1.0;
         #ifndef INNER
           lod *= smoothstep(uInner * 0.3, uInner * 0.47, dc);
+          // (thinned by count far off, the rest widened to keep the coverage, as in the home field)
+          float keepD = mix(1.0, 0.55, smoothstep(28.0, 54.0, dc));
+          if (fract(yaw * 5.123 + aShape.y * 997.0) > keepD) lod = 0.0;
+          aWiden = inversesqrt(keepD);
         #endif
         // (what the tile has made nothing, or stands beside or behind the eye, is thrown out before the ground's formulas)
         if (lod < 0.002 || gOut(root)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -487,7 +537,7 @@ function makeWorldGrassMaterial(def: WorldDef, pal: GroundPalette, tile: number,
         float slope = length(vec2(terrainH(root + vec2(1.5, 0.0)) - gh, terrainH(root + vec2(0.0, 1.5)) - gh)) / 1.5;
         lod *= smoothstep(${(water + 0.3).toFixed(2)}, ${(water + 1.3).toFixed(2)}, gh) * (1.0 - smoothstep(0.5, 0.85, slope)) * grassMask(root, gh);
         if (lod < 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-        float h = aShape.x * max(lod, 0.001); float w = aShape.y * (1.0 + dc * 0.045); float bend = aShape.z; float r = aShape.w;
+        float h = aShape.x * max(lod, 0.001); float w = aShape.y * (1.0 + dc * 0.045) * aWiden; float bend = aShape.z; float r = aShape.w;
         float clump = vnoise(root * 0.42 + 11.0);
         float patchN = vnoise(root * 0.11 + 3.0);
         h *= mix(0.62, 1.22, clump) * mix(0.85, 1.12, patchN);
@@ -548,51 +598,72 @@ function makeWorldGrassMaterial(def: WorldDef, pal: GroundPalette, tile: number,
 }
 
 export function WorldGrass({ def, pal, tip = [0.5, 0.5, 0.2], mobile, density = 1, wind = 1, mask = "", tall = 1 }: { def: WorldDef; pal: GroundPalette; tip?: V3; mobile: boolean; density?: number; wind?: number; mask?: string; tall?: number }) {
-  const { geos, mats, see } = useMemo(() => {
+  const { fields, mats, place, see } = useMemo(() => {
     const rings: Ring[] = mobile
       ? [
-          { count: Math.round(34000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, inner: true, width: 0.045 / Math.sqrt(density), height: [0.26 * tall, 0.54 * tall] },
-          { count: Math.round(34000 * density), rMin: 0, rMax: 0, wrap: 96, width: 0.075 / Math.sqrt(density), height: [0.34 * tall, 0.62 * tall] },
+          { seg: 2, count: Math.round(34000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, cells: 5, inner: true, width: 0.045 / Math.sqrt(density), height: [0.26 * tall, 0.54 * tall] },
+          { seg: 2, count: Math.round(34000 * density), rMin: 0, rMax: 0, wrap: 96, cells: 8, width: 0.075 / Math.sqrt(density), height: [0.34 * tall, 0.62 * tall] },
         ]
       : [
-          { count: Math.round(105000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, inner: true, width: 0.034 / Math.sqrt(density), height: [0.26 * tall, 0.54 * tall] },
-          { count: Math.round(125000 * density), rMin: 0, rMax: 0, wrap: 130, width: 0.06 / Math.sqrt(density), height: [0.34 * tall, 0.64 * tall] },
+          { count: Math.round(105000 * density), rMin: 0, rMax: 0, wrap: INNER_TILE, cells: 6, inner: true, width: 0.034 / Math.sqrt(density), height: [0.26 * tall, 0.54 * tall] },
+          { seg: 2, count: Math.round(125000 * density), rMin: 0, rMax: 0, wrap: 130, cells: 10, width: 0.06 / Math.sqrt(density), height: [0.34 * tall, 0.64 * tall] },
         ];
-    const geos = rings.map((r, i) => {
-      const g = bladeGeometry();
-      scatter(g, r, 4321 + i * 131);
-      return g;
-    });
     const mats = rings.map((r) => makeWorldGrassMaterial(def, pal, r.wrap!, !!r.inner, tip, mask));
+    const fields = rings.map((r, i) => {
+      const { off, shp } = scatter(r, 4321 + i * 131);
+      return cutField({ off, shp, count: r.count, tile: r.wrap!, span: r.wrap!, cells: r.cells, rank: thinning(off, shp), blade: () => bladeGeometry(r.seg ?? 3), material: mats[i], ground: (x, z) => groundAt(def, x, z), tall });
+    });
     // Where the eye stands, for whoever is drawing (the camera, or a gate's window), and how many blades it is worth:
     // from the air no blade can be seen and each still costs its vertices, so the field is thinned by count with the
     // eye's height over the ground (the order is random, and every blade there is the ground's own colour).
-    const see = (i: number, eye: THREE.Vector3) => {
+    const sm = THREE.MathUtils.smoothstep;
+    const place = (eye: THREE.Vector3) => {
+      const x = eye.x - ORIGIN.x;
+      const z = eye.z - ORIGIN.z;
+      const k = 1 - sm(eye.y - ORIGIN.y - groundAt(def, x, z), 38, 125);
+      fields.forEach((f, i) => {
+        const T = rings[i].wrap!;
+        f.group.visible = k > 0;
+        if (k <= 0) return;
+        f.place(x, z, (near, far) => (near > T * 0.485 || (!rings[i].inner && far < INNER_TILE * 0.3) ? 0 : rings[i].inner ? k : k * (0.02 + 1 - 0.45 * sm(near, 28, 54))));
+      });
+    };
+    const was = { x: NaN, z: NaN };
+    const see = (eye: THREE.Vector3) => {
+      if (was.x === eye.x && was.z === eye.z) return;
+      was.x = eye.x;
+      was.z = eye.z;
       const x = eye.x - ORIGIN.x;
       const z = eye.z - ORIGIN.z;
       const g = groundAt(def, x, z);
-      const u = mats[i].uniforms;
-      u.uCenter.value.set(x, z);
-      u.uEyeG.value = g;
-      geos[i].instanceCount = Math.round(rings[i].count * (1 - THREE.MathUtils.smoothstep(eye.y - ORIGIN.y - g, 38, 125)));
+      for (const m of mats) {
+        m.uniforms.uCenter.value.set(x, z);
+        m.uniforms.uEyeG.value = g;
+      }
     };
-    return { geos, mats, see };
+    // (the blades stand round the eye that is drawing them: through a gate's window that is not the camera, and the
+    // world beyond was seen without its grass until the plane was in it)
+    for (const f of fields) for (const m of f.group.children) m.onBeforeRender = (_r, _s, eye) => see(eye.position);
+    return { fields, mats, place, see };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, mobile, density, tall]);
   useEffect(
     () => () => {
-      geos.forEach((g) => g.dispose());
+      fields.forEach((f) => f.dispose());
       mats.forEach((m) => m.dispose());
     },
-    [geos, mats],
+    [fields, mats],
   );
-  useFrame(() => mats.forEach((m) => void (m.uniforms.uWind.value = wind)));
+  useFrame(({ camera }) => {
+    mats.forEach((m) => void (m.uniforms.uWind.value = wind));
+    const eye = eyeOf(def.id, camera);
+    place(eye);
+    see(eye);
+  });
   return (
     <>
-      {geos.map((g, i) => (
-        // (the blades stand round the eye that is drawing them: through a gate's window that is not the camera, and the
-        // world beyond was seen without its grass until the plane was in it)
-        <mesh key={i} geometry={g} material={mats[i]} frustumCulled={false} onBeforeRender={(_r, _s, eye) => see(i, eye.position)} />
+      {fields.map((f, i) => (
+        <primitive key={i} object={f.group} />
       ))}
     </>
   );

@@ -784,8 +784,10 @@ export function makePuffMaterial() {
     uniforms: { ...SKY_U, ...WORLD_U },
     vertexShader: /* glsl */ `
       attribute vec4 aPos; attribute vec4 aCol;
-      varying vec2 vUv; varying float vA; varying vec3 vWorld; varying float vSeed;
-      uniform float uTime;
+      varying vec2 vUv; varying float vA; flat varying vec3 vCol; varying float vSeed;
+      ${GLSL_NOISE}
+      ${GLSL_SKY}
+      ${GLSL_AIR}
       void main(){
         vSeed = fract(aPos.x * 0.137 + aPos.z * 0.291);
         vec3 c = aPos.xyz + vec3(sin(uTime * 0.03 + vSeed * 30.0), 0.0, cos(uTime * 0.027 + vSeed * 17.0)) * aPos.w * 0.12;
@@ -793,26 +795,25 @@ export function makePuffMaterial() {
         float d = -mv.z;
         mv.xy += position.xy * aPos.w * vec2(1.0, 0.34);
         vUv = position.xy;
-        vWorld = (modelMatrix * vec4(c, 1.0)).xyz;
+        // (a puff has one colour, the air's in its direction: found here once, not again in each of the pixels it covers)
+        vec3 dir = normalize((modelMatrix * vec4(c, 1.0)).xyz - cameraPosition);
+        vCol = airCol(dir) * 1.05 + uGlow * pow(max(dot(dir, uSunDir), 0.0), 6.0) * 0.2 * smoothstep(-0.05, 0.05, uSunDir.y);
         vA = aCol.a * smoothstep(aPos.w * 0.5, aPos.w * 1.6, d);
         gl_Position = projectionMatrix * mv;
         // (a puff the eye is inside of is not there at all: it would fill the frame with nothing but its cost)
         if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vUv; varying float vA; varying vec3 vWorld; varying float vSeed;
+      varying vec2 vUv; varying float vA; flat varying vec3 vCol; varying float vSeed;
+      uniform float uTime;
       ${GLSL_NOISE}
-      ${GLSL_SKY}
-      ${GLSL_AIR}
       void main(){
         float r = length(vUv);
         // (past 1.25 it is clear whatever the noise)
         if (r > 1.25) discard;
         float n = vnoise(vUv * 2.2 + vSeed * 40.0 + uTime * 0.01);
         float a = smoothstep(1.0, 0.1, r + (n - 0.5) * 0.5) * vA * 0.42;
-        vec3 d = normalize(vWorld - cameraPosition);
-        vec3 col = airCol(d) * 1.05 + uGlow * pow(max(dot(d, uSunDir), 0.0), 6.0) * 0.2 * smoothstep(-0.05, 0.05, uSunDir.y);
-        gl_FragColor = vec4(col, a);
+        gl_FragColor = vec4(vCol, a);
         ${END}
       }`,
   });

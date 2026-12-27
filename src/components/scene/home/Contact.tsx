@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { CALM, HOLD } from "./land";
+import { DESK_STIR, HOLD } from "./land";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { DESK } from "../shared";
@@ -78,6 +78,7 @@ export function ContactShadows({ strength = 1 }: { strength?: number }) {
     return { cam, depth, quadCam, blur, quad, a, b, c, show };
   }, [strength]);
   const mark = useRef(0);
+  const drawn = useRef(-1);
   useEffect(
     () => () => {
       k.a.dispose();
@@ -92,7 +93,9 @@ export function ContactShadows({ strength = 1 }: { strength?: number }) {
   );
   useFrame(() => {
     if (HOLD.on) return;
-    if (CALM.on && (CALM.frame & 1) === 0) return;
+    // (the first frames always, so its small shaders are made behind the loader, and models that arrive late are seen)
+    if (mark.current > 90 && drawn.current === DESK_STIR.n) return;
+    drawn.current = DESK_STIR.n;
     // the things on the desk are found by name (each lifting group is one) and marked for this eye;
     // looked for again now and then, as models arrive late
     if (mark.current++ % 45 === 0)

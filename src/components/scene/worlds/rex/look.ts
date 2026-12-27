@@ -22,7 +22,6 @@ const smooth = (a: number, b: number, v: number) => {
 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const D = Math.PI / 180;
-const FAR = 420; // where the flight's far softness begins (Post.tsx)
 const IDLE = 3.4; // seconds of still hands before the eye is his again
 
 // what the eye should be turned by (yaw to the left, pitch up, and the lens), from where the plane is (u from his axis),
@@ -72,7 +71,7 @@ const QP = new THREE.Quaternion();
 const STEER = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
 
 export function useRexLook() {
-  const st = useRef({ yaw: 0, yawV: 0, pitch: 0, pitchV: 0, fov: 0, fovK: 0, low: 0, py: 0, vy: 0, at: 0, on: false, lens: false });
+  const st = useRef({ yaw: 0, yawV: 0, pitch: 0, pitchV: 0, fov: 0, fovK: 0, low: 0, py: 0, vy: 0, at: 0, on: false });
   const hands = useRef({ at: -1e9, keys: new Set<string>(), down: new Set<number>() });
   useEffect(() => {
     const h = hands.current;
@@ -108,19 +107,11 @@ export function useRexLook() {
     };
   }, []);
   // (after the flight has set the eye, components/Room.tsx at -1, and before anything that follows the eye reads it)
-  useEffect(() => {
-    const s = st.current;
-    return () => {
-      if (s.lens) postCtl.flight.from = FAR;
-    };
-  }, []);
   useFrame(({ camera }) => {
     const s = st.current;
     const cam = camera as THREE.PerspectiveCamera;
     if (voyage.cur !== "rex" || !voyage.flying || voyage.landing) {
       Object.assign(s, { yaw: 0, yawV: 0, pitch: 0, pitchV: 0, fovK: 0, low: 0, on: false });
-      if (s.lens) postCtl.flight.from = FAR;
-      s.lens = false;
       return;
     }
     // (by the scene's own clock, which the flight has just moved on)
@@ -152,9 +143,6 @@ export function useRexLook() {
     s.fovK += (want.rev - s.fovK) * (1 - Math.exp(-dt * 1.8));
     s.low += (want.low - s.low) * (1 - Math.exp(-dt * 1.6));
     if (want.fov) s.fov = want.fov;
-    // (while all of him stands in the frame the lens is drawn sharp on him, three and a half kilometres off)
-    postCtl.flight.from = FAR + 3800 * s.fovK;
-    s.lens = true;
     if (Math.abs(s.yaw) + Math.abs(s.pitch) + s.fovK < 1e-4) return;
     // the boom swings with the eye, most of the way: the plane keeps low in the frame, to the side he is not on (and
     // when all of him stands there it is set beside him, against the sky, where a thing so small can be seen)

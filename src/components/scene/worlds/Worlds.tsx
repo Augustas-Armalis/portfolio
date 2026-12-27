@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { startTransition, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, type RefObject, startTransition, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as THREE from "three";
 import { compileReady } from "../compile";
 import { postCtl } from "../Post";
@@ -37,6 +37,19 @@ export function HomeWorld({ children }: { children: ReactNode }) {
       {children}
     </group>
   );
+}
+
+// What stands on the desk (the room shows and hides it, by how far off the eye is). It is home's too: a window onto
+// another world leaves it out, and the window onto home shows it.
+export function DeskThings({ group, children }: { group: RefObject<THREE.Group | null>; children: ReactNode }) {
+  const ref = useCallback(
+    (g: THREE.Group | null) => {
+      group.current = g;
+      homeRef(g);
+    },
+    [group],
+  );
+  return <group ref={ref}>{children}</group>;
 }
 
 // The cloud over the lens. It closes from the edges of the frame in soft

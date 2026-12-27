@@ -29,8 +29,8 @@ export type Quality = {
 export const PRESETS: Record<Preset, Quality> = {
   low: { preset: "low", dpr: 1, grass: 0.3, trees: 0.5, shadows: 512, effects: 0.3, far: 0.6, post: 0, budget: 1.2, fps: 0 },
   medium: { preset: "medium", dpr: 1.25, grass: 0.6, trees: 0.75, shadows: 1024, effects: 0.6, far: 0.8, post: 1, budget: 1.6, fps: 0 },
-  high: { preset: "high", dpr: 1.5, grass: 1, trees: 1, shadows: 2048, effects: 1, far: 1, post: 2, budget: 2.6, fps: 0 },
-  ultra: { preset: "ultra", dpr: 2, grass: 1.5, trees: 1, shadows: 4096, effects: 1, far: 1.25, post: 3, budget: 4.2, fps: 0 },
+  high: { preset: "high", dpr: 1.5, grass: 1, trees: 1, shadows: 2048, effects: 1, far: 1, post: 2, budget: 2.4, fps: 0 },
+  ultra: { preset: "ultra", dpr: 2, grass: 1.2, trees: 1, shadows: 4096, effects: 1, far: 1.25, post: 3, budget: 3.4, fps: 0 },
 };
 // The settings beyond the preset. Choosing a preset sets them to its own; changing any of them makes the choice
 // "custom" (the preset row then shows none lit). Resolution caps the pixels drawn (the render scale under it);
@@ -368,16 +368,14 @@ export function reportFrame(dt: number, up = true) {
 }
 
 // ---- render scale ----
-// Each gear draws at most this many pixels (millions). At 1280 x 720 and 1920 x 1080 every gear above Low draws
-// every pixel; on a big screen the lower gears draw fewer and the picture is laid on the screen smoothly (the
-// steadying keeps edges calm): a 2560 x 1440 window is 3.7 million pixels, which at Medium is a third more work in
-// every pass than the gear is meant for.
-export const PIXEL_BUDGET: Record<Preset, number> = { low: 1.2, medium: 2.2, high: 2.6, ultra: 4.2 };
-// Under that, a dynamic scale: a fallback for a view the gear cannot hold. Changing it resizes every target of the
-// lens (a long frame), so it moves rarely and never in flight: a step down after four seconds of frames slower than
-// 45 a second, a step up after eight seconds faster than 75, at least six seconds between steps, and while the
-// plane is in the air it holds whatever it was (it stepped up and down every second or two before: the stutter).
-const dyn = { k: 1, acc: 0, n: 0, slow: 0, fast: 0, last: 0 };
+// Each gear draws at most its `budget` of pixels (millions). On a big or very sharp screen that is fewer than the screen
+// has, and the picture is laid on it smoothly (the steadying keeps edges calm).
+// Under that, a dynamic scale: a view the machine cannot hold at sixty is drawn a little smaller, whatever gear was
+// chosen, down to a little over half the width; the steadying puts the fine detail back over a few frames. Changing it resizes every
+// target of the lens (a long frame), so it goes down only after two seconds of slow frames, three seconds apart at least,
+// and comes back up only at the desk, after eight seconds with room to spare.
+const LEAST = 0.55;
+export const dyn = { k: 1, acc: 0, n: 0, slow: 0, fast: 0, last: 0, was: null as { k: number; avg: number } | null, still: false };
 // Medium before it gives way to Low: a smaller picture first (seven tenths of the width, half the pixels). True if there was
 // something left to give.
 function shrink() {
@@ -395,15 +393,29 @@ export function dynamicScale(dt: number, flying = false) {
   const avg = dyn.acc / dyn.n;
   dyn.acc = 0;
   dyn.n = 0;
-  dyn.slow = avg > 1 / 45 ? dyn.slow + 1 : 0;
+  dyn.slow = avg > 1 / 52 ? dyn.slow + 1 : 0;
   dyn.fast = avg < 1 / 75 ? dyn.fast + 1 : 0;
   const now = performance.now();
-  if (flying || now - dyn.last < 6000) return dyn.k;
-  if (dyn.slow >= 4 && dyn.k > 0.7) {
-    dyn.k = Math.max(0.7, dyn.k - 0.15);
+  // (a frame cap makes frames long on purpose; and a screen or a battery mode that shows thirty a second shows no more for a
+  // smaller picture: if making it smaller did not make the frames shorter, it is given back and left alone)
+  if (get().fps > 0 || dyn.still || now - dyn.last < 3000) return dyn.k;
+  if (dyn.was) {
+    const { k, avg: old } = dyn.was;
+    dyn.was = null;
+    if (avg > old * 0.94) {
+      dyn.k = k;
+      dyn.still = true;
+      dyn.last = now;
+      return dyn.k;
+    }
+  }
+  if (dyn.slow >= 2 && dyn.k > LEAST) {
+    // (as much smaller as the frames are too long, in one step: half the frame's time goes by the pixel)
+    dyn.was = { k: dyn.k, avg };
+    dyn.k = Math.max(LEAST, dyn.k * Math.min(0.88, Math.max(0.7, Math.sqrt(1 / 60 / avg))));
     dyn.slow = 0;
     dyn.last = now;
-  } else if (dyn.fast >= 8 && dyn.k < 1) {
+  } else if (!flying && now - dyn.last > 12000 && dyn.fast >= 8 && dyn.k < 1) {
     dyn.k = Math.min(1, dyn.k + 0.15);
     dyn.fast = 0;
     dyn.last = now;

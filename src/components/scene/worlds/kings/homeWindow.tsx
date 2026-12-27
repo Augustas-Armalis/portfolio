@@ -183,7 +183,9 @@ export function HomeWindow({ mobile }: { mobile: boolean }) {
           const mote = !m.isMesh && far > 150;
           // (things strewn by the thousand, a few triangles each: flowers, tufts)
           const strewn = !im.isInstancedMesh && ig.isInstancedBufferGeometry && many > 1000 && tris / many < 24 && bs.radius < 100000;
-          if (grass || away || small || mote || strewn) rig.spare.push(o);
+          // (and of what stands on the desk only the large things: the rest are specks from here)
+          const speck = far < 3 && tris < 60000 && bs.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.45;
+          if (grass || away || small || mote || strewn || speck) rig.spare.push(o);
           // (and of every stand of trees, far or near, every other one: at this size it makes the same wood)
           else if (im.isInstancedMesh && im.count > 6) rig.sparse.push([im, far > 110 ? 4 : 3]);
         }),

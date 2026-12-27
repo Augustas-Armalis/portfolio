@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { compileReady } from "./compile";
 import { postCtl } from "./Post";
 
-// The desk first, the rest of the field after. A phone made the whole of home behind the loader: the town on the
+// The desk first, the rest of the field after. The whole of home was made behind the loader: the mountains, the clouds, the town on the
 // river, the old forest and its angels, the cave, boats, farm and far grass, none of which can be seen from the desk. Now it
 // makes what the desk's view shows, lets the visitor in, and then brings the rest one piece at a time:
 //   1. the piece is mounted, hidden (its geometry is made);
@@ -14,14 +14,18 @@ import { postCtl } from "./Post";
 //   3. each thing in it is drawn once into one pixel, which puts its buffers and textures on the card;
 //   4. it is shown, whole. Nothing is ever drawn half made.
 // (The same steps the painted worlds are warmed by: worlds/Worlds.tsx.)
-type Piece = { at: number; mount: () => void; group: RefObject<THREE.Group | null>; grows: boolean };
+type Rise = { value: number };
+type Piece = { at: number; mount: () => void; group: RefObject<THREE.Group | null>; grows?: Rise };
 const line: Piece[] = [];
 export const laterLeft = () => line.length;
 // The far blades and the flowers come up out of the ground when they arrive instead of standing there all at once.
-export const FIELD_GROW = { value: 1 };
+export const FIELD_GROW: Rise = { value: 1 };
+// The mountains and the clouds come out of the sky's own colour.
+export const HILLS_IN: Rise = { value: 1 };
+export const CLOUDS_IN: Rise = { value: 1 };
 
-// `on` false: its children, as if this were not here. `at`: its place in the line. `grows`: it is the field that comes up.
-export function Later({ on, at, grows = false, children }: { on: boolean; at: number; grows?: boolean; children: ReactNode }) {
+// `on` false: its children, as if this were not here. `at`: its place in the line. `grows`: what is raised from 0 to 1 when it is shown.
+export function Later({ on, at, grows, children }: { on: boolean; at: number; grows?: Rise; children: ReactNode }) {
   const [up, setUp] = useState(false);
   const group = useRef<THREE.Group>(null);
   useEffect(() => {
@@ -29,11 +33,11 @@ export function Later({ on, at, grows = false, children }: { on: boolean; at: nu
     const piece: Piece = { at, mount: () => startTransition(() => setUp(true)), group, grows };
     line.push(piece);
     line.sort((a, b) => a.at - b.at);
-    if (grows) FIELD_GROW.value = 0;
+    if (grows) grows.value = 0;
     return () => {
       const i = line.indexOf(piece);
       if (i >= 0) line.splice(i, 1);
-      if (grows) FIELD_GROW.value = 1;
+      if (grows) grows.value = 1;
     };
   }, [on, at, grows]);
   if (!on) return <>{children}</>;
@@ -55,7 +59,7 @@ export function LaterLine({ go, calm, quick, onDone }: { go: boolean; calm: () =
   const { gl, scene, camera } = useThree();
   const tiny = useMemo(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true }), []);
   useEffect(() => () => tiny.dispose(), [tiny]);
-  const job = useRef({ piece: null as Piece | null, list: null as Drawn[] | null, wait: 0, compiled: 0, pending: 0, t1: 0, drawn: 0, rest: 0, grow: false, done: false });
+  const job = useRef({ piece: null as Piece | null, list: null as Drawn[] | null, wait: 0, compiled: 0, pending: 0, t1: 0, drawn: 0, rest: 0, grow: [] as Rise[], done: false });
   // Made where it will be drawn, so the same variant of each shader is made: the lens's own linear target, or, on a phone at
   // Low, which has no lens, one corner pixel of the screen (the frame about to be drawn covers it).
   const into = (f: () => void) => {
@@ -81,7 +85,7 @@ export function LaterLine({ go, calm, quick, onDone }: { go: boolean; calm: () =
 
   useFrame((_, dt) => {
     const j = job.current;
-    if (j.grow && FIELD_GROW.value < 1) FIELD_GROW.value = Math.min(1, FIELD_GROW.value + Math.min(dt, 0.05) / 1.6);
+    for (const r of j.grow) if (r.value < 1) r.value = Math.min(1, r.value + Math.min(dt, 0.05) / 1.6);
     if (!go) return;
     const now = performance.now();
     if (!j.piece) {
@@ -151,7 +155,7 @@ export function LaterLine({ go, calm, quick, onDone }: { go: boolean; calm: () =
       return;
     }
     g.visible = true;
-    if (j.piece.grows) j.grow = true;
+    if (j.piece.grows && !j.grow.includes(j.piece.grows)) j.grow.push(j.piece.grows);
     line.splice(line.indexOf(j.piece), 1);
     if (process.env.NODE_ENV !== "production") ((window as unknown as { __later?: unknown[] }).__later ??= []).push([j.piece.at, Math.round(now), j.list.length]);
     j.piece = null;

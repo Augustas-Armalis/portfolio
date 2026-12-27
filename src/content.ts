@@ -525,13 +525,13 @@ export type Track = {
 
 const allTracks: Track[] = [
   {
-    // on YouTube only so far, so it plays from there; give it a "file" once he hands one over
     id: "returning-home",
     title: "Returning Home",
     artist: "Augustas Armalis",
+    file: "/content/music/returning-home.m4a",
     cover: "/content/music/returning-home.webp",
-    duration: 107,
-    durationLabel: "1:47",
+    duration: 106,
+    durationLabel: "1:46",
     year: 2026,
     confirmed: true,
     note: "The newest one, December 2026",

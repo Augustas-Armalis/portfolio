@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { CLOUDS_IN } from "../later";
 import { GLSL_NOISE } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
 import { timed, GLSL_HOME_AIR, HOME_U, rng } from "./land";
@@ -75,7 +76,7 @@ export function Clouds({ mobile, amount = 1 }: { mobile: boolean; amount?: numbe
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: true,
-      uniforms: { ...SKY_U, ...HOME_U },
+      uniforms: { ...SKY_U, ...HOME_U, uIn: CLOUDS_IN },
       vertexShader: /* glsl */ `
         attribute float aOpen; attribute vec4 aPlace; attribute vec4 aSize;
         uniform float uTime; uniform float uNight;
@@ -96,6 +97,7 @@ export function Clouds({ mobile, amount = 1 }: { mobile: boolean; amount?: numbe
           gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
       fragmentShader: /* glsl */ `
+        uniform float uIn;
         varying vec3 vWorld; varying vec3 vN; varying float vOpen; varying vec3 vLocal; varying float vSeed;
         ${GLSL_NOISE}
         ${GLSL_SKY}
@@ -121,7 +123,7 @@ export function Clouds({ mobile, amount = 1 }: { mobile: boolean; amount?: numbe
           // cloud's own outer skin thins away: where one lump of it stands in front of another it stays solid, so
           // nothing of the sky shows inside a cloud.
           float alpha = mix(1.0, edge, smoothstep(0.25, 0.7, vOpen));
-          alpha = max(alpha, 0.0) * smoothstep(140.0, 520.0, dist + (b0 - 0.5) * 120.0);
+          alpha = max(alpha, 0.0) * smoothstep(140.0, 520.0, dist + (b0 - 0.5) * 120.0) * uIn;
           if (alpha < 0.02) discard;
 
           vec3 L = normalize(mix(uMoonDir, vec3(uSunDir.x, max(uSunDir.y, 0.02), uSunDir.z), smoothstep(-0.14, -0.03, uSunDir.y)));

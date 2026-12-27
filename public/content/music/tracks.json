@@ -1,5 +1,17 @@
 [
   {
+    "id": "returning-home",
+    "title": "Returning Home",
+    "artist": "Augustas Armalis",
+    "file": "/content/music/returning-home.m4a",
+    "cover": "/content/music/returning-home.webp",
+    "duration": 106,
+    "durationLabel": "1:46",
+    "year": 2026,
+    "status": "his",
+    "note": "His newest song (December 2026), from his own 44.1 kHz master of 13 December. Also on YouTube."
+  },
+  {
     "id": "kiss-you",
     "title": "Kiss You",
     "artist": "Augustas Armalis",

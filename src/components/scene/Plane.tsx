@@ -313,7 +313,6 @@ export function Plane({
     // three times the size is flown three times as fast, and the eye should not stand off and stare for that)
     const vc = st.speed / st.paceW;
     const dist = (1.32 + vc * 0.022) * st.zoom;
-    postCtl.flight.plane = dist;
     postCtl.flight.cover = Math.max(voyage.veil, voyage.cur === "seafinale" ? FINALE_U.uCrash.value : 0);
     // the eye may be turned away from the plane's own line: it swings round the plane on the same boom
     const lw = smooth01(Math.hypot(st.lookYaw, st.lookPitch) / 0.5);
@@ -1337,7 +1336,8 @@ export function Plane({
       // heading, nose a little high, levelling as it touches
       const at = introAt?.current ?? null;
       const t = instant ? 99 : at === null ? -1 : nowS() - at - introDelay;
-      g.visible = true;
+      // (not there until the rest of the desk is)
+      g.visible = t > -0.2;
       if (!instant && t < 3) {
         const r = 1 - spring(t, 7, 1);
         const rr = 1 - spring(t - 0.05, 5.6, 1);

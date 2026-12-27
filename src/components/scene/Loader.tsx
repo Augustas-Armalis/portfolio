@@ -9,9 +9,7 @@ import type { SkyState } from "./sky";
 // loader is up it draws the very same frame underneath it (same black, same
 // line, taken from the DOM element's own box), so when the DOM layer lets go
 // nothing on screen changes. Then:
-//   the line runs out to both edges of the screen and is the horizon (it is
-//   pinned to the camera's real horizon from then on, so it stays on it as the
-//   camera tips down);
+//   the line runs out to both edges of the screen;
 //   light gathers along it, in the colour of that hour's sky: gold at dusk,
 //   pale at noon, moon-blue at night;
 //   the dark thins from the horizon outward, a wide soft gradient, never an edge.
@@ -24,13 +22,12 @@ const FRAG = /* glsl */ `
 precision highp float;
 uniform vec2 uRes;
 uniform vec4 uLine;   // x0, x1, centre y from the top, thickness: buffer px
-uniform float uShift; // how far the horizon has risen from the line's first place, buffer px
 uniform float uExtend; uniform float uOpen; uniform float uGlow; uniform float uLineA;
 uniform vec3 uTint;
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main(){
   vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  float dy = p.y - (uLine.z - uShift);
+  float dy = p.y - uLine.z;
   float ady = abs(dy);
   float H = uRes.y;
   float live = step(0.0005, uOpen + uGlow);
@@ -69,19 +66,16 @@ void main(){
 export type LoaderOverlay = {
   mat: THREE.ShaderMaterial;
   // t: seconds since the reveal began (negative: still loading). Returns false once there is nothing left to draw.
-  update: (t: number, cam: THREE.PerspectiveCamera, size: { width: number; height: number; left: number; top: number }, buf: THREE.Vector2) => boolean;
+  update: (t: number, size: { width: number; height: number; left: number; top: number }, buf: THREE.Vector2) => boolean;
   tint: (s: SkyState) => void;
   dispose: () => void;
 };
-
-const fwd = new THREE.Vector3();
 
 // `rate`: how much faster than written the opening plays (a phone's is quicker)
 export function makeLoaderOverlay(rate = 1): LoaderOverlay {
   const u = {
     uRes: { value: new THREE.Vector2(1, 1) },
     uLine: { value: new THREE.Vector4(0, 1, 0.5, 1) },
-    uShift: { value: 0 },
     uExtend: { value: 0 },
     uOpen: { value: 0 },
     uGlow: { value: 0 },
@@ -105,7 +99,7 @@ export function makeLoaderOverlay(rate = 1): LoaderOverlay {
   });
   return {
     mat,
-    update(t, cam, size, buf) {
+    update(t, size, buf) {
       if (t > 0) t *= rate;
       const k = buf.y / Math.max(1, size.height); // buffer px per CSS px
       u.uRes.value.copy(buf);
@@ -116,10 +110,6 @@ export function makeLoaderOverlay(rate = 1): LoaderOverlay {
         u.uLine.value.set(Math.round((l.left - size.left) * k), Math.round((l.right - size.left) * k), Math.round((l.top - size.top) * k) + th / 2, th);
       }
       else u.uLine.value.set(buf.x / 2 - 180 * k, buf.x / 2 + 180 * k, Math.floor(size.height / 2) * k + k / 2, Math.max(1, k));
-      // where the true horizon is now, relative to where the camera began (level: dead centre)
-      cam.getWorldDirection(fwd);
-      const pitch = Math.asin(THREE.MathUtils.clamp(-fwd.y, -1, 1));
-      u.uShift.value = t <= 0 ? 0 : (Math.tan(pitch) / Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)) * (buf.y / 2);
       const T = LOADER_T;
       const x = clamp01(t / T.extend);
       u.uExtend.value = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;

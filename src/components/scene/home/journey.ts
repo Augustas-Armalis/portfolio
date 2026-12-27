@@ -482,9 +482,12 @@ function polyD(line: [number, number][], x: number, z: number) {
     const dx = bx - ax;
     const dz = bz - az;
     const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    const ex = x - ax - dx * t;
+    const ez = z - az - dz * t;
+    const d = ex * ex + ez * ez;
+    if (d < best) best = d;
   }
-  return best;
+  return Math.sqrt(best);
 }
 export const mainPathD = (x: number, z: number) => (x > 12 || x < -200 || z > 2 || z < -140 ? 1e9 : polyD(MAIN_PATH, x, z));
 // the main path measured as the footpath measures itself (journey GLSL deskPk): distance over its half-width

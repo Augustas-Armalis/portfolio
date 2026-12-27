@@ -17,13 +17,13 @@ import { flightMusicCrossing, flightMusicForest, flightMusicStop, flightMusicTo,
 import { gyroLook, gyroNudge, gyroStop } from "@/lib/gyro";
 import { handoff } from "@/lib/handoff";
 import { isPaused, usePaused } from "@/lib/pause";
-import { drawRatio, dynamicScale, getQuality, getQualityChoice, lensOf, reportFrame, setQualityChoice, useQuality, type Quality } from "@/lib/quality";
+import { drawRatio, dyn, dynamicScale, getQuality, getQualityChoice, lensOf, reportFrame, setQualityChoice, useQuality, type Quality } from "@/lib/quality";
 import { GLASS_SPRING, Glass, GlassStyles } from "./scene/Glass";
 import { DeskModel } from "./scene/glb";
 import { Flowers, Grass } from "./scene/Grass";
 import { CameraBody, Chair, Desk, Headphones, HeadphonesBlob, Monitor, Phone, setBlobStrength } from "./scene/models";
 import { HolidayCard, Snow } from "./scene/Christmas";
-import { ContactShadows } from "./scene/home/Contact";
+import { CONTACT_LAYER, ContactShadows } from "./scene/home/Contact";
 import { Clouds } from "./scene/home/Clouds";
 import { Butterflies, Flock, Motes, Skein } from "./scene/home/Life";
 import { PropLights, Props } from "./scene/home/Props";
@@ -65,8 +65,8 @@ import { makeLockScreen } from "./scene/lock";
 import { SKY_U, applySky, clockHours, setTimeOverride, skyState } from "./scene/sky";
 import { Forest } from "./scene/home/Forest";
 import { skyFileFor, skyFileNow, skyUrl, type SkyFile } from "./scene/assets";
-import { Later, LaterLine } from "./scene/later";
-import { HomeWorld, Worlds, loadPainted } from "./scene/worlds/Worlds";
+import { CLOUDS_IN, FIELD_GROW, HILLS_IN, Later, LaterLine } from "./scene/later";
+import { DeskThings, HomeWorld, Worlds, loadPainted } from "./scene/worlds/Worlds";
 import { makeArrival } from "./scene/worlds/arrive";
 import { WORLD_U } from "./scene/worlds/kit";
 import { KINGS, ORIGIN, WORLDS, gateOf, groundAt, setFlight, stepSpeed, swapWorld, travelTo, useWorld, voyage, voyageBusy, voyageSky, type WorldId } from "./scene/worlds/voyage";
@@ -74,7 +74,7 @@ import { Sky, makeSkyMaterial } from "./scene/World";
 import { HomeMountains } from "./scene/home/Mountains";
 import { Land } from "./scene/home/Terrain";
 import { LakeMirror, Reeds } from "./scene/home/Water";
-import { CALM, HLAKE, HOLD, SEA, hLakeK, homeLand, landH } from "./scene/home/land";
+import { DESK_STIR, HLAKE, HOLD, SEA, hLakeK, homeLand, landH } from "./scene/home/land";
 
 // The intro: a desk in a field under a live sky (the visitor's local time).
 // Everything on the desk does something: the display boots the OS, the piano
@@ -91,61 +91,21 @@ type Input = { dx: number; dy: number; zoom: number; dragging: boolean; last: nu
 const DUR = { approach: 1.55, push: 1.05, hold: 0.12, wake: 2.3, wakeDelay: 0.35, focus: 1.15 };
 const FOG = 0.016;
 const WARM = new THREE.Color("#ffcf96"); // the light on the chair after dark (/christmas)
-// The arrival, in seconds from the moment the loader's line becomes the horizon. One unbroken descent:
-// the dark lifts on a view from a kilometre up, over the sea, level with the horizon (the loader's line IS that
-// horizon), the clouds below and the mountains' heads beyond them; the eye sinks into the cloud (white for a
-// breath), comes out under it over glittering water with the coast rushing up, crosses the beach, the meadows
-// and the wood, and comes down the last of the field to the desk, slowing all the way. Then the display comes
-// down out of the air and lands with weight (a low thud, the frame shakes, dust), each thing on the desk slams
-// into its place in turn, the paper plane last and lightest, and only then does the screen light up.
-const ARRIVE = 6.4; // the camera reaches its home pose
+// The arrival, in seconds from the moment the loader's dark begins to lift. One short move: the eye comes a few steps in
+// across the grass to the desk, slowing all the way. (It used to come down from a kilometre up, over the sea and through
+// the clouds, which was long, and needed every mountain and wood made before anyone could go in.) On the way the display
+// lands on the desk with weight (a low thud, dust), each thing slams into its place in turn, the paper plane last and
+// lightest, and only then does the screen light up.
+const ARRIVE = 2.6; // the camera reaches its home pose
 const SETTLE = ARRIVE - 1.18; // the first of the things on the desk lands
 const SLAM_DISPLAY = ARRIVE - 1.58; // the display lands
 const SCREEN_ON = ARRIVE - 0.45; // the lock screen begins to glow
-// On a phone the descent is shorter, and everything is already in its place on the desk when it comes into view.
-const ARRIVE_PHONE = 4.6;
-const LOADER_RATE_PHONE = 1.5;
-// Where the camera begins, in the orbit rig's own coordinates around the desk: out over the sea to the south,
-// a kilometre up, above the lower clouds.
-const START = { r: 2300, pol: 1.02, az: 0.1, fov: 9 };
-// the cloud it comes down through: how thick the white is at a height (per metre); nothing of it up where it begins
-const cloudMist = (y: number) => 0.034 * Math.exp(-(((y - 840) / 105) ** 2));
-// How the descent is paced: the share of the way down (in the logarithm of the distance, so the desk grows at an
-// even rate) reached at each share of the time. Slow above the clouds while the dark lifts; through the cloud;
-// a long second over the sea and the coast; the meadows and the wood; and a long slowing to the desk.
-const PACE: [number, number][] = [
-  [0, 0],
-  [0.15, 0.014],
-  [0.25, 0.045],
-  [0.33, 0.085],
-  [0.42, 0.2],
-  [0.56, 0.42],
-  [0.69, 0.67],
-  [0.81, 0.87],
-  [0.92, 0.975],
-  [1, 1],
-];
-// (a monotone cubic through those points: no overshoot, and it comes to rest at the end)
-const paceM = (() => {
-  const n = PACE.length;
-  const d = PACE.slice(1).map((p, i) => (p[1] - PACE[i][1]) / (p[0] - PACE[i][0]));
-  const m = PACE.map((_, i) => (i === 0 ? d[0] * 0.5 : i === n - 1 ? 0 : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
-  return m;
-})();
-function pace(k: number) {
-  if (k <= 0) return 0;
-  if (k >= 1) return 1;
-  let i = 0;
-  while (i < PACE.length - 2 && k > PACE[i + 1][0]) i++;
-  const [x0, y0] = PACE[i];
-  const [x1, y1] = PACE[i + 1];
-  const h = x1 - x0;
-  const t = (k - x0) / h;
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * paceM[i] + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * paceM[i + 1];
-}
-if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") Object.assign(window, { __start0: START });
+// On a phone it is shorter still, and everything is already in its place on the desk when it comes into view.
+const ARRIVE_PHONE = 2;
+const LOADER_RATE = 1.5;
+// Where the camera begins, against the home pose it ends on: this many times as far, a little higher, a little to the side.
+const START = { k: 2.1, pol: -0.07, az: 0.14, fov: 3 };
+const pace = (k: number) => 1 - Math.pow(1 - clamp01(k), 3.2);
 
 // What three's default loaders are doing (textures, HDRIs), for the loader's line.
 const loads = { busy: false, done: 0, total: 0 };
@@ -509,7 +469,7 @@ function Scene({
   // which page of the open spread a phone is reading (0 left, 1 right), and where the eye is between them
   // the loader's in-canvas half, drawn over the finished frame until the dark has lifted
   const ARR = mobile ? ARRIVE_PHONE : ARRIVE;
-  const veil = useMemo(() => (instant ? null : makeLoaderOverlay(mobile ? LOADER_RATE_PHONE : 1)), [instant, mobile]);
+  const veil = useMemo(() => (instant ? null : makeLoaderOverlay(LOADER_RATE)), [instant]);
   const fast = useRef(false);
   const musicVol = useRef(1);
   const gatePhase = useRef<string>("open");
@@ -586,6 +546,10 @@ function Scene({
   const sunNow = useRef({ dir: new THREE.Vector3(0, 1, 0), col: new THREE.Color(), i: 0 });
   const shade = useRef({ k: 1, on: true });
   const sunWorld = useRef("home");
+  const deskGroup = useRef<THREE.Group | null>(null);
+  const planeGroup = useRef<THREE.Group | null>(null);
+  const casters = useRef({ list: [] as THREE.Object3D[], at: 0, sum: NaN, dir: new THREE.Vector3() });
+  const shadowOf = useRef(-1);
   const lastH = useRef(-1);
   const lastLabel = useRef("");
   const veilH = useRef(-2);
@@ -607,7 +571,7 @@ function Scene({
   }, [scene, fog]);
 
   useEffect(() => {
-    Object.assign(window, { __gl: gl, __three: scene, __rig: rig.current, __input: input.current, __cam: cam, __stage: stage, __v: v, __enter: (m: Mode) => enterRef.current?.(m), __exit: () => exitRef.current?.(), __api: apiRef, __plane: planeApi, __voyage: voyage, __md: musicDrift, __sky: SKY_U, __os: useOS, __start: () => startRef.current?.(), __worlds: { defs: WORLDS, origin: ORIGIN, WORLDS, ORIGIN, gateOf, groundAt }, __q: { get: getQuality, choice: getQualityChoice, set: setQualityChoice, report: reportFrame } });
+    Object.assign(window, { __gl: gl, __three: scene, __rig: rig.current, __input: input.current, __cam: cam, __stage: stage, __v: v, __enter: (m: Mode) => enterRef.current?.(m), __exit: () => exitRef.current?.(), __api: apiRef, __plane: planeApi, __voyage: voyage, __md: musicDrift, __sky: SKY_U, __os: useOS, __start: () => startRef.current?.(), __worlds: { defs: WORLDS, origin: ORIGIN, WORLDS, ORIGIN, gateOf, groundAt }, __q: { get: getQuality, choice: getQualityChoice, set: setQualityChoice, report: reportFrame, dyn } });
         // window.__scene: scrub the world deterministically and save stills.
     //   step(seconds, dt)  run the simulation forward in fixed steps (the pane itself only paints ~2 fps)
     //   time(h)            hour of day; fly() / warp(z) / land(); intro(t) seconds into the arrival
@@ -637,7 +601,7 @@ function Scene({
           introAt.current = nowS() - t;
           fast.current = false;
           landedFov.current = false;
-          if (veil && t < LOADER_T.total / (mobile ? LOADER_RATE_PHONE : 1)) postCtl.overlay = veil.mat;
+          if (veil && t < LOADER_T.total / LOADER_RATE) postCtl.overlay = veil.mat;
         },
         view: (o: typeof dev.current.view) => (dev.current.view = o),
         post: postCtl,
@@ -693,12 +657,14 @@ function Scene({
     const hard = window.setTimeout(finish, 9000);
     const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
     const mark = (k: string) => {
+      performance.mark(`ag:${k}`);
       if (process.env.NODE_ENV !== "production") (window as unknown as { __t: Record<string, number> }).__t[k] = performance.now();
     };
     if (process.env.NODE_ENV !== "production") ((window as unknown as { __t: Record<string, number> }).__t.effect = performance.now());
     (async () => {
       onProgress(0.44);
-      await Promise.race([Promise.all([coverReady(), lock.ready, geistReady()]), wait(2500)]);
+      // (a computer's display is dark until everything has landed: its picture and its type have until then to come)
+      await Promise.race([Promise.all(mobile ? [coverReady(), lock.ready, geistReady()] : [coverReady()]), wait(2500)]);
       if (dead) return;
       mark("type");
       onProgress(0.52);
@@ -810,7 +776,7 @@ function Scene({
       if (dead) return;
       mark("compiled");
       onProgress(0.9);
-      // a few hidden frames with everything compiled (a slow tab is not held to all four)
+      // a few hidden frames with everything compiled 
       let n = 0;
       const f0 = performance.now();
       let lastTick = performance.now();
@@ -820,9 +786,8 @@ function Scene({
         const nowT = performance.now();
         reportFrame((nowT - lastTick) / 1000, false);
         lastTick = nowT;
-        // (fourteen frames: the first dozen draw every tile of grass and the mirror once, so their buffers are on the card
-        // before the descent needs them; a slow tab is not held to all of them)
-        if (++n < (mobile ? 6 : 14) && !(n >= 3 && performance.now() - f0 > 1600)) requestAnimationFrame(tick);
+        // (four frames; a slow tab is not held to all of them)
+        if (++n < 4 && !(n >= 3 && performance.now() - f0 > 1600)) requestAnimationFrame(tick);
         else finish();
       };
       requestAnimationFrame(tick);
@@ -1234,33 +1199,17 @@ function Scene({
     const [tx, ty, tz] = cfg.target;
     v.pos.set(tx + rad * Math.sin(pol) * Math.sin(az), ty + rad * Math.cos(pol), tz + rad * Math.sin(pol) * Math.cos(az));
     v.look.set(tx, ty, tz);
-    // The arrival. It opens far out and high in the mist, level with the
-    // horizon (the loader's line sits exactly on it), and comes down one
-    // unbroken arc in the rig's own coordinates: the distance closes in log
-    // space, so the desk grows at an even rate, and because the path ends on
-    // the live home pose itself there is nothing to hand over when it lands.
-    // The eye tips down from the horizon to the desk early, while the desk is
-    // still a speck in the haze, and stays on it.
+    // The arrival: one unbroken move in the rig's own coordinates. The distance closes in log space, so the desk grows at an
+    // even rate, and because the path ends on the live home pose itself there is nothing to hand over when it stops.
     const at = introAt.current;
     if (!instant) {
       const k = at === null ? 0 : clamp01((now - at) / ARR);
       const u = pace(k);
       if (u < 1) {
-        const R = Math.exp(THREE.MathUtils.lerp(Math.log(START.r), Math.log(rad), u));
-        const P = THREE.MathUtils.lerp(START.pol, pol, u);
-        const A = THREE.MathUtils.lerp(START.az, az, u);
+        const R = rad * Math.pow(START.k, 1 - u);
+        const P = pol + START.pol * (1 - u);
+        const A = az + START.az * (1 - u);
         v.pos.set(tx + R * Math.sin(P) * Math.sin(A), ty + R * Math.cos(P), tz + R * Math.sin(P) * Math.cos(A));
-        // level above the clouds; the eye tips down inside the cloud, and comes out of it looking at the coast
-        const el = clamp01((k - 0.14) / 0.24);
-        const le = el * el * el * (el * (el * 6 - 15) + 10);
-        const dx = tx - v.pos.x;
-        const dy = ty - v.pos.y;
-        const dz = tz - v.pos.z;
-        const flat = Math.hypot(dx, dz);
-        // pitch only: level at first, then down the line of sight to the desk
-        const pitch = Math.atan2(dy, flat) * le;
-        const dist = Math.hypot(flat, dy);
-        v.look.set(v.pos.x + (dx / flat) * Math.cos(pitch) * dist, v.pos.y + Math.sin(pitch) * dist, v.pos.z + (dz / flat) * Math.cos(pitch) * dist);
       }
       introK.current = u;
     }
@@ -1284,6 +1233,43 @@ function Scene({
     l.color.copy(n.col);
     // (the music's beat rides on top of the eased strength, as before)
     l.intensity = n.i * (1 + g.beat * 0.25);
+  };
+
+  // Has anything that throws a shadow on the desk moved since the last look (or the sun, by a tenth of a degree)? Read
+  // from the things' own places, so whatever moves them (a lift under the pointer, a landing, the headphones in the air,
+  // the plane going past) is seen. A page turning bends inside its own shader: while the book or the sketchbook is in
+  // use it always counts as moving.
+  const deskMoved = (near: boolean, away: number) => {
+    const c = casters.current;
+    if (!near) {
+      c.sum = NaN;
+      return false;
+    }
+    if (c.list.length === 0 || ++c.at > 90) {
+      c.at = 0;
+      const list: THREE.Object3D[] = [];
+      for (const g of [deskGroup.current, planeGroup.current]) g?.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow || o.layers.isEnabled(CONTACT_LAYER)) && list.push(o)));
+      if (list.length !== c.list.length) c.sum = NaN;
+      c.list = list;
+    }
+    let sum = 0;
+    for (let i = 0; i < c.list.length; i++) {
+      const o = c.list[i];
+      const e = o.matrixWorld.elements;
+      // (what is further than the shadow's own square cannot throw one into it)
+      if (Math.abs(e[12]) > 2.5 || Math.abs(e[14]) > 2.5 || e[13] > 4) continue;
+      let up = o.visible;
+      for (let a = o.parent; up && a && a !== deskGroup.current; a = a.parent) up = a.visible;
+      if (up) sum += (i + 1) * (e[12] + 1.7 * e[13] + 2.3 * e[14] + 0.31 * (e[0] + e[1]) + 0.23 * (e[4] + e[5] + e[6]) + 0.17 * (e[9] + e[10]));
+    }
+    const dir = sunNow.current.dir;
+    const turned = c.dir.distanceToSquared(dir) > 3e-6;
+    const moved = Number.isNaN(c.sum) || Math.abs(sum - c.sum) > 1e-5 || turned || (away < 60 && (mode === "book" || mode === "sketch"));
+    if (moved) {
+      c.sum = sum;
+      c.dir.copy(dir);
+    }
+    return moved;
   };
 
   const updateSky = (now: number) => {
@@ -1324,7 +1310,6 @@ function Scene({
     postCtl.grade.far += (g[1] - postCtl.grade.far) * gk;
     postCtl.grade.curve += (g[2] * dark - postCtl.grade.curve) * gk;
     postCtl.grade.sat += (g[3] - postCtl.grade.sat) * gk;
-    postCtl.shutter = reduced ? 0 : 1;
     // (the sky hands the sun over to the moon at a stroke, a different direction, colour and strength: the desk's key
     // light is eased toward what the sky asks for, so its shadows swing across the wood instead of jumping)
     const sg = sunGoal.current;
@@ -1491,18 +1476,13 @@ function Scene({
       if (now - at0 < ARR + 1) introAt.current = at0 - dt * 7;
       else fast.current = false;
     }
-    // arrival mist thins out, continuously, as the camera comes down
     const at = introAt.current;
-    const mist = instant || (at !== null && now - at > ARR) ? 0 : cloudMist(cam.position.y);
     // (and in the journey's forest, its fog: so the gate's veil and the path of light go into it with the land)
-    SKY_U.uMist.value = Math.max(mist, voyage.mist, FOREST_K.fog.value * 0.006);
+    SKY_U.uMist.value = Math.max(voyage.mist, FOREST_K.fog.value * 0.006);
     // The lens's near plane. A centimetre at the desk (things there are looked at from a hand's breadth), but with a
     // centimetre the depth a kilometre off is good to no better than six metres: seen from the sky, the mountains'
     // feet, the far woods and the sea all flickered against the land under them. So it moves out with the eye's
     // distance from the desk, to metres when the eye is high. (In flight the plane sets its own.)
-    // (the two shadow passes take turns while nothing is happening: see CALM)
-    CALM.frame++;
-    CALM.on = stage.current === "idle" && !voyage.flying && at !== null && now - at > ARR + 3;
     gl.shadowMap.autoUpdate = false;
     // (the sun's shadow map covers only the desk, two metres across, and what casts into it does not move while the plane
     // is away: in flight beyond the field round the desk, or in another world, it is not drawn at all)
@@ -1513,9 +1493,16 @@ function Scene({
     // metres before the desk, and is fresh from the first frame of the fade; it was drawn again only forty metres off,
     // after a flight with the sun somewhere else, and the shadows jumped across the wood as it came up)
     sh.k = clamp01(sh.k + (sh.on ? dt : -dt) / 0.9);
-    gl.shadowMap.needsUpdate = (sh.on || sh.k > 0) && (!CALM.on || (CALM.frame & 1) === 1);
     if (sun.current) sun.current.shadow.intensity = smooth(sh.k);
     easeSun(dt);
+    if (deskMoved(sh.on || sh.k > 0, dDesk)) DESK_STIR.n++;
+    if (sh.on || sh.k > 0) {
+      if (shadowOf.current !== DESK_STIR.n) gl.shadowMap.needsUpdate = true;
+      shadowOf.current = DESK_STIR.n;
+    }
+    // (a thing of a metre and a half is not a pixel wide from here, and in another world the desk is not there at all: its
+    // two hundred pieces are not even looked at)
+    if (deskGroup.current) deskGroup.current.visible = dDesk < (deskGroup.current.visible ? 900 : 800);
     if (!voyage.flying) {
       const dd = Math.hypot(cam.position.x, cam.position.y - 1, cam.position.z);
       const near = dd < 6 ? 0.01 : Math.min(8, 0.01 + (dd - 6) * 0.01);
@@ -1531,7 +1518,7 @@ function Scene({
       cam.updateProjectionMatrix();
     }
     // the plain three fog (the desk and its things) keeps pace with the shader fog
-    fog.far = Math.min(176, 3 / (FOG + mist));
+    fog.far = Math.min(176, 3 / FOG);
     fog.near = fog.far * (20.5 / 176);
     // the loader's dark, line and first light, over the finished frame
     if (veil && postCtl.overlay === veil.mat) {
@@ -1539,7 +1526,7 @@ function Scene({
         veilH.current = lastH.current;
         veil.tint(skyState(lastH.current));
       }
-      if (!veil.update(at === null ? -1 : now - at, cam, size, gl.getDrawingBufferSize(v2))) postCtl.overlay = null;
+      if (!veil.update(at === null ? -1 : now - at, size, gl.getDrawingBufferSize(v2))) postCtl.overlay = null;
     }
 
     // headphones float target (music mode)
@@ -1799,33 +1786,37 @@ function Scene({
       <Sky />
       {/* the desk's own field: not drawn while the plane is away in another world */}
       <HomeWorld>
-        <HomeMountains mobile={mobile} />
-        <Clouds mobile={mobile} amount={q.effects < 0.5 ? 0.5 : q.effects < 1 ? 0.7 : 1} />
+        <Later on at={-1} grows={HILLS_IN}>
+          <HomeMountains mobile={mobile} />
+        </Later>
+        <Later on at={-0.5} grows={CLOUDS_IN}>
+          <Clouds mobile={mobile} amount={q.effects < 0.5 ? 0.5 : q.effects < 1 ? 0.7 : 1} />
+        </Later>
         <Forest amount={q.trees} mobile={mobile} />
         <Land mobile={mobile} />
-        <Later on={mobile} at={1}>
+        <Later on at={1}>
           <Reeds mobile={mobile} />
         </Later>
-        {!mobile && q.effects > 0.5 && <LakeMirror quality={q.effects} />}
-        <Grass mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} density={q.grass} part={mobile ? "near" : undefined} />
-        <Later on={mobile} at={0} grows>
-          {mobile && <Grass mobile wind={reduced ? 0.25 : 1} fogDensity={FOG} density={q.grass} part="rest" />}
+        <Later on at={1.2}>{!mobile && q.effects > 0.5 && <LakeMirror quality={q.effects} />}</Later>
+        <Grass mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} density={q.grass} part="near" />
+        <Later on at={0} grows={FIELD_GROW}>
+          <Grass mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} density={q.grass} part="rest" />
           {!CHRISTMAS && <Flowers mobile={mobile} wind={reduced ? 0.25 : 1} fogDensity={FOG} />}
         </Later>
-        <Later on={mobile} at={1.5}>
+        <Later on at={1.5}>
           <Flock />
           <Props />
           <PropLights />
         </Later>
         {/* the opening flight: the town on the river, the old forest, the cave in the mountain (home/journey.ts) */}
-        <Journey mobile={mobile} trees={q.trees} effects={q.effects} later={mobile} />
-        <Later on={mobile} at={10}>
+        <Journey mobile={mobile} trees={q.trees} effects={q.effects} later />
+        <Later on at={10}>
           {!CHRISTMAS && q.effects > 0.2 && <Butterflies count={mobile ? 20 : 46} />}
           <Skein />
         </Later>
       </HomeWorld>
       {/* the path of light, the gate, and whichever painted world the plane is in */}
-      <Worlds mobile={mobile} effects={q.effects} trees={q.trees} far={q.far} grass={q.grass} reduced={reduced} later={mobile} />
+      <Worlds mobile={mobile} effects={q.effects} trees={q.trees} far={q.far} grass={q.grass} reduced={reduced} later />
       <LaterLine go={deskIn} quick={!revealed} calm={() => stage.current !== "idle" || !revealed || (introAt.current !== null && nowS() - introAt.current > ARR + 0.3 && !input.current.dragging)} onDone={loadPainted} />
       <SkyLife reduced={reduced} amount={q.effects} />
 
@@ -1851,11 +1842,12 @@ function Scene({
       <hemisphereLight ref={hemi} />
       <directionalLight ref={fill} position={[2.5, 2.2, 3.5]} color="#e6ebf3" intensity={0.3} />
 
+      {CHRISTMAS && <Snow count={mobile || q.effects < 0.5 ? 900 : 2400} on={mode === "none" && stage.current !== "land"} />}
+      <DeskThings group={deskGroup}>
       {/* the desk and the display are there from the first frame, the lock screen lit */}
       <Piece p={{ pos: [0, 0, 0], rot: 0 }} introAt={introAt} instant={instant} hoverable={false}>
         {CHRISTMAS ? <Chair /> : <Desk />}
       </Piece>
-      {CHRISTMAS && <Snow count={mobile || q.effects < 0.5 ? 900 : 2400} on={mode === "none" && stage.current !== "land"} />}
       {!CHRISTMAS && <Piece
         p={{ pos: [0, 0, 0], rot: 0 }}
         settle={mobile ? undefined : displaySettle}
@@ -1898,11 +1890,14 @@ function Scene({
           </Piece>
         );
       })}
+      <DeskDust apiRef={dust} />
+      {q.effects > 0.2 && <ContactShadows />}
+      </DeskThings>
+      <group ref={planeGroup}>
       <PlaneHover spot={planeSpot} hoverable={idle && mode === "none"} onPick={() => enter("plane")}>
         <Plane spot={planeSpot} apiRef={planeApi} flying={mode === "plane"} onPick={() => {}} hoverable={false} introAt={introAt} introDelay={SETTLE + 0.62} instant={instant || mobile} />
       </PlaneHover>
-      <DeskDust apiRef={dust} />
-      {q.effects > 0.2 && <ContactShadows />}
+      </group>
       {!CHRISTMAS && idle && mode === "none" && <PlaneLabel spot={planeSpot} introAt={introAt} instant={instant} after={ARR + 2.2} />}
       <Post level={devPost ?? (mobile ? Math.min(1, lensOf(q)) : lensOf(q))} />
     </>
@@ -2079,9 +2074,9 @@ export default function Room({
     loader.set(1);
     if (process.env.NODE_ENV !== "production") ((window as unknown as { __t: Record<string, number> }).__t.ready = performance.now());
     // the line finishes drawing before anything opens, and the loader is never
-    // a flash: at least 1.3 s from navigation even when everything is cached
+    // a flash: at least 0.7 s from navigation even when everything is cached
     // (a short breath once everything is ready, so the invitation does not snap in; no longer two thirds of a second)
-    const minWait = Math.max(280, 1100 - performance.now());
+    const minWait = Math.max(40, 700 - performance.now());
     // A returning visitor, or one who asked for less motion, goes straight in. Otherwise the line is across and it
     // waits for one click (or key, or tap): the arrival has sound, and sound may only begin with a gesture. If no
     // one clicks it goes in on its own after a while, silently.

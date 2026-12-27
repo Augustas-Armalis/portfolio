@@ -7,9 +7,11 @@ import { clockHours, skyState } from "./sky";
 export const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px), (pointer: coarse) and (max-height: 500px)").matches;
 
 const SMALL = new Set(["white_oak_veneer_diff", "white_oak_veneer_nor", "white_oak_veneer_rough", "sparse_grass_diff", "leather_white_diff_1k", "leather_white_nor_gl_1k", "leather_white_rough_1k", "braies-phone"]);
+// These a computer takes small too: the ground under the grass and the grain of a cover, which no one sees up close.
+const ALWAYS = new Set(["sparse_grass_diff", "leather_white_diff_1k", "leather_white_nor_gl_1k", "leather_white_rough_1k"]);
 export function sized(url: string) {
   const name = url.split("/").pop()!.replace(".webp", "");
-  return isPhone() && SMALL.has(name) ? `/scene/s/${name}.webp` : url;
+  return ALWAYS.has(name) || (isPhone() && SMALL.has(name)) ? `/scene/s/${name}.webp` : url;
 }
 
 // The sky the desk's metal and glass reflect. At night there is no file: it is our own (Room.tsx SkyEnvironment).
@@ -18,7 +20,8 @@ export type SkyFile = "day" | "sunset" | "night";
 export const skyFileFor = (sunY: number, was: SkyFile): SkyFile => (sunY > (was === "day" ? 0.17 : 0.23) ? "day" : sunY > (was === "night" ? -0.02 : -0.08) ? "sunset" : "night");
 export const skyFileNow = () => skyFileFor(skyState(clockHours()).sunDir.y, "day");
 const HDR = { day: "kloofendal_48d_partly_cloudy_puresky", sunset: "belfast_sunset_puresky" };
-export const skyUrl = (k: "day" | "sunset") => (isPhone() ? `/scene/s/${HDR[k]}.hdr` : `/assets/polyhaven/${HDR[k]}_1k.hdr`);
+// (a third of a megabyte, not one and a half: it is only ever seen as a soft shine on metal and glass)
+export const skyUrl = (k: "day" | "sunset") => `/scene/s/${HDR[k]}.hdr`;
 
 // The files are asked for as soon as the page knows its device, while the scene's own code is still on its way:
 // they used to wait until that code had arrived, run and built the field.

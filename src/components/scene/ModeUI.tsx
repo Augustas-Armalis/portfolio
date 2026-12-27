@@ -810,11 +810,12 @@ export function BookUI({ info, page, onExit, onPrev, onNext, onApp }: { info: { 
   const where = !info.ready ? "Opening…" : page ? `${page.n}` : info.spread === 0 ? "1" : 2 * info.spread + 1 > total ? `${2 * info.spread}` : `${2 * info.spread}–${2 * info.spread + 1}`;
   const arrow = "lg-btn pointer-events-auto grid h-7 w-7 shrink-0 place-items-center text-white/95 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10";
   const link = "lg-btn pointer-events-auto inline-flex h-7 items-center px-2.5 text-[12px] font-medium text-white/92 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:px-3 [@media(pointer:coarse)]:text-[13px]";
+  const take = "pointer-events-auto mr-1 inline-flex h-7 items-center gap-1.5 rounded-[10px] bg-white px-2.5 text-[12px] font-semibold text-neutral-900 transition-[background-color,transform] duration-150 hover:bg-white/90 active:scale-[0.97] [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:px-3 [@media(pointer:coarse)]:text-[13px]";
   return (
     <>
       <TopBar title="Novel" hint="Click or drag a page, or use ← →" hintId="book" exitLabel="Close book" onExit={onExit} />
       <Bottom>
-        {/* one small pill of the family: the pages (arrows, where you are), then where else to read it; two rows on a phone */}
+        {/* one bar of the family: the pages (arrows, where you are), then the files to take away; two rows on a phone */}
         <Glass radius={20} panel className="pointer-events-auto flex items-center gap-0.5 p-0.5 max-sm:flex-col max-sm:gap-0" data-book="bar" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex items-center">
             <button type="button" className={arrow} onClick={onPrev} aria-label="Previous page">
@@ -830,15 +831,18 @@ export function BookUI({ info, page, onExit, onPrev, onNext, onApp }: { info: { 
           </div>
           <span className="mx-1 h-3.5 w-px bg-white/22 max-sm:hidden" />
           <div className="flex items-center whitespace-nowrap">
-            <button type="button" className={link} onClick={onApp}>
-              Read in the Novel app
-            </button>
-            <a className={link} href="/content/novel/Ziemos_Naktys_Sviesesnes.epub" download>
-              EPUB
+            {/* taking it away is what people do here: that comes first, reading it on screen after */}
+            <a className={take} href="/content/novel/Ziemos_Naktys_Sviesesnes.epub" download>
+              <Download size={13} strokeWidth={2.2} />
+              Download EPUB
             </a>
-            <a className={link} href="/content/novel/Ziemos_Naktys_Sviesesnes.pdf" download>
+            <a className={take} href="/content/novel/Ziemos_Naktys_Sviesesnes.pdf" download>
+              <Download size={13} strokeWidth={2.2} />
               PDF
             </a>
+            <button type="button" className={link} onClick={onApp}>
+              Read in the app
+            </button>
           </div>
         </Glass>
       </Bottom>

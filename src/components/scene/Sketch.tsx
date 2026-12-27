@@ -5,7 +5,6 @@ import { useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { getMats } from "./materials";
 import { clamp01, easeInOutCubic } from "./shared";
-import { SKY_U } from "./sky";
 
 // The sketchbook. Closed: hard linen cover, elastic band, pencil on top. In
 // sketch mode the cover swings open and the right-hand page is a canvas you
@@ -87,7 +86,6 @@ export function SketchbookLive({ open, shift = 0, apiRef }: { open: boolean; shi
     keep(v);
   };
   const k = useRef(kept ? 1 : 0);
-  const lamp = useRef(0);
   const lying = open || kept;
   const { canvas, base, tex, mat } = useMemo(() => {
     if (!PAGE) {
@@ -102,9 +100,8 @@ export function SketchbookLive({ open, shift = 0, apiRef }: { open: boolean; shi
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    // after dark the page keeps a little light of its own, so the pencil can still be seen
     // (a page lies a twentieth of a millimetre over the block of pages under it: drawn just proud of it at any distance)
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     return { canvas, base, tex, mat };
   }, []);
   const leftMat = useMemo(() => {
@@ -159,9 +156,6 @@ export function SketchbookLive({ open, shift = 0, apiRef }: { open: boolean; shi
 
   useFrame((_, dt) => {
     k.current += ((lying ? 1 : 0) - k.current) * (1 - Math.exp(-dt * 4));
-    // (the page's own light is for drawing after dark; left lying on the desk it is paper under the sky again)
-    lamp.current += ((open ? 1 : 0) - lamp.current) * (1 - Math.exp(-dt * 4));
-    mat.emissiveIntensity = 0.3 * SKY_U.uNight.value * clamp01(lamp.current);
     const e = easeInOutCubic(clamp01(k.current));
     if (body.current) body.current.position.x = e * shift;
     if (cover.current) cover.current.rotation.z = e * COVER_REST;

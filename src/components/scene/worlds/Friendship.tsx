@@ -303,19 +303,8 @@ export default function FriendshipWorld({ props }: { props: WorldProps }) {
     w.set("friendship", (w.get("friendship") ?? 0) + 1);
     return () => void w.set("friendship", (w.get("friendship") ?? 1) - 1);
   }, []);
-  // (the lens keeps her face clear of the far softness)
   useEffect(() => {
-    const at = new THREE.Vector3(HEAD.x, HEAD.y, HEAD.z).add(ORIGIN);
-    const t = window.setInterval(() => {
-      postCtl.flight.subject = voyage.cur === "friendship" ? at : postCtl.flight.subject === at ? null : postCtl.flight.subject;
-      // (and the cave's far softness begins nearer: the wood behind her and the far walls go into a painted blur)
-      if (voyage.cur === "friendship") postCtl.flight.from = 1100;
-      else if (postCtl.flight.from === 1100) postCtl.flight.from = 420;
-    }, 250);
     return () => {
-      window.clearInterval(t);
-      if (postCtl.flight.from === 1100) postCtl.flight.from = 420;
-      if (postCtl.flight.subject === at) postCtl.flight.subject = null;
       if (lit) letLightGo();
     };
   }, []);

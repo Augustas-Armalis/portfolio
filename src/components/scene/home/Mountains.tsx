@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { HILLS_IN } from "../later";
 import * as THREE from "three";
 import { GLSL_NOISE, SNOW, winter } from "../shared";
 import { GLSL_SKY, SKY_U } from "../sky";
@@ -126,15 +127,15 @@ function rangeGeometry(rg: Range, segA: number, segR: number) {
 
 // tri: 1 for a mountain with steep faces (the cave's): the rock's grain and gullies are then projected from the side on
 // what faces sideways, as well as from above, so a cliff is not streaked; the ranges, all gentle slopes, keep 0
-export function makeRangeMaterial(rg: Range, tri = 0) {
+export function makeRangeMaterial(rg: Range, tri = 0, rise: { value: number } = { value: 1 }) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { ...SKY_U, ...HOME_U, uHaze: { value: rg.haze }, uSnow: { value: rg.snow }, uTop: { value: rg.height }, uTri: { value: tri } },
+    uniforms: { ...SKY_U, ...HOME_U, uHaze: { value: rg.haze }, uSnow: { value: rg.snow }, uTop: { value: rg.height }, uTri: { value: tri }, uIn: rise },
     vertexShader: /* glsl */ `
       varying vec3 vWorld; varying vec3 vN;
       void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: /* glsl */ `
-      uniform float uHaze; uniform float uSnow; uniform float uTop; uniform float uTri;
+      uniform float uHaze; uniform float uSnow; uniform float uTop; uniform float uTri; uniform float uIn;
       varying vec3 vWorld; varying vec3 vN;
       ${GLSL_NOISE}
       ${GLSL_SKY}
@@ -209,6 +210,8 @@ export function makeRangeMaterial(rg: Range, tri = 0) {
         // that map would show through as patches, so for it the air is read from well above the trees)
         float amt = max(homeAirAmt(vec3(vWorld.x, vWorld.y + 60.0 * uTri, vWorld.z)) * mix(0.62, 0.9, smoothstep(0.5, 0.0, vWorld.y / uTop)), clamp(uHaze + low, 0.0, 0.96));
         col = mix(col, homeAirCol(d), amt);
+        // (it arrives out of the sky's own colour behind it: scene/later.tsx)
+        if (uIn < 1.0) col = mix(skyBase(normalize(vec3(d.x, max(d.y, 0.0) + 0.012, d.z))), col, uIn);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -231,7 +234,7 @@ export function HomeMountains({ mobile }: { mobile: boolean }) {
       { r0: 2100, r1: 4300, height: 760, freq: 0.00125, seed: 27.3, haze: 0.16, snow: 1, pass: [-1, -0.5], span: [1.0, 1.7], massif: 0.5 },
     ];
     const segA = mobile ? 360 : 600;
-    return ranges.map((rg) => ({ geo: timed("mountains", () => rangeGeometry(rg, segA, mobile ? 20 : 30)), mat: makeRangeMaterial(rg) }));
+    return ranges.map((rg) => ({ geo: timed("mountains", () => rangeGeometry(rg, segA, mobile ? 20 : 30)), mat: makeRangeMaterial(rg, 0, HILLS_IN) }));
   }, [mobile]);
   useEffect(
     () => () =>
@@ -245,7 +248,7 @@ export function HomeMountains({ mobile }: { mobile: boolean }) {
   return (
     <>
       {layers.map((l, i) => (
-        <mesh key={i} geometry={l.geo} material={l.mat} renderOrder={-4.5 + i * 0.1} frustumCulled={false} onUpdate={(m) => m.layers.enable(MIRROR_LAYER)} />
+        <mesh key={i} geometry={l.geo} material={l.mat} renderOrder={4 + i * 0.1} frustumCulled={false} onUpdate={(m) => m.layers.enable(MIRROR_LAYER)} />
       ))}
     </>
   );

@@ -101,6 +101,14 @@ function creep() {
   if (creeping || typeof window === "undefined") return;
   creeping = true;
   let last = performance.now();
+  // (told eight times a second: the line glides between by its own transition. Told every frame, the whole loader was
+  // rendered and laid out again each time, and took from the very work it was waiting on)
+  let told = 0;
+  const tell = (now: number) => {
+    if (now - told < 125) return;
+    told = now;
+    subs.forEach((f) => f());
+  };
   const step = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -111,12 +119,12 @@ function creep() {
     const ceil = Math.min(0.97, loader.real + 0.2 + 0.1 * loader.real);
     if (loader.progress < ceil) {
       loader.progress += (ceil - loader.progress) * (1 - Math.exp(-dt / 2.6));
-      subs.forEach((f) => f());
+      tell(now);
     } else if (loader.progress < 0.97) {
       // (when the real work stalls, e.g. the shaders compiling, the count never stands still at some number: it
       // keeps drifting on very slowly toward the end, so a long wait reads as a long, smooth load)
       loader.progress += (0.97 - loader.progress) * (1 - Math.exp(-dt / 22));
-      subs.forEach((f) => f());
+      tell(now);
     }
     requestAnimationFrame(step);
   };
@@ -134,7 +142,12 @@ export const loader = {
     loader.prompt = text;
     subs.forEach((f) => f());
   },
+  measured: 0,
   measure() {
+    // (asking where it is makes the browser lay the page out on the spot: a few times a second is enough for a line that stands still)
+    const now = performance.now();
+    if (loader.line && now - loader.measured < 300) return loader.line;
+    loader.measured = now;
     const r = loader.el?.getBoundingClientRect();
     if (r && r.width > 0) loader.line = { left: r.left, right: r.right, top: r.top, height: r.height };
     return loader.line;
@@ -155,6 +168,7 @@ export const loader = {
   finish(how: "open" | "fade") {
     if (loader.phase !== "load") return;
     loader.progress = 1;
+    loader.measured = 0;
     loader.phase = how;
     subs.forEach((f) => f());
   },
@@ -236,7 +250,7 @@ const LOADER_CSS = `
 // bars of cloud catching the first light, fine rays standing round the sun,
 // three ranges of mountains paler with distance, all of it lying again in the
 // water with a broken path of light, a little drifting grain, dithered so no
-// gradient bands. Cheap: a few noise lookups a pixel, at most 1.5x density.
+// gradient bands. Cheap: a few noise lookups a pixel, one pixel a point.
 const SKY_FRAG = `
 precision highp float;
 uniform vec2 uRes; uniform float uTime; uniform float uP;
@@ -346,19 +360,23 @@ function LoaderSky() {
     let last = performance.now();
     let shown = false;
     const t0 = performance.now();
-    // (a phone is building the world behind this: the sky moves at thirty frames a second there and leaves it the rest)
-    const phone = window.innerWidth < 768;
+    // (the world is being built behind this: the sky moves at thirty frames a second and leaves it the rest)
+    let cw = c.clientWidth;
+    let ch = c.clientHeight;
+    const size = new ResizeObserver(([e]) => {
+      cw = e.contentRect.width;
+      ch = e.contentRect.height;
+    });
+    size.observe(c);
     const draw = (now: number) => {
-      if (phone && shown && now - last < 30) {
+      if (shown && now - last < 30) {
         raf = requestAnimationFrame(draw);
         return;
       }
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      // (a phone draws it at a lower pixel count than a desk)
-      const k = Math.min(window.devicePixelRatio || 1, phone ? 1 : 1.5);
-      const w = Math.max(2, Math.round(c.clientWidth * k));
-      const h = Math.max(2, Math.round(c.clientHeight * k));
+      const w = Math.max(2, Math.round(cw));
+      const h = Math.max(2, Math.round(ch));
       if (c.width !== w || c.height !== h) {
         c.width = w;
         c.height = h;
@@ -378,6 +396,7 @@ function LoaderSky() {
     raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
+      size.disconnect();
       // (losing the context right as the world starts to draw blocked the main thread for over a second: let it go
       // a few seconds later, when nothing is being waited on)
       window.setTimeout(() => gl.getExtension("WEBGL_lose_context")?.loseContext(), 4000);

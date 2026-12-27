@@ -375,9 +375,10 @@ float windWave(vec2 p){ return smoothstep(0.25, 0.85, vnoise(p * 0.22 - vec2(0.8
 // behind the loader (see the room), and a draw would force each one to finish there and then.
 export const HOLD = { on: false };
 
-// While the desk is simply being looked at, the two shadow passes (the sun's map and the contact shadows) take
-// turns, a frame each: nothing on the desk moves faster than that can follow.
-export const CALM = { on: false, frame: 0 };
+// The desk's two shadow passes (the sun's map and the contact shadows) are drawn again only when something on the desk has
+// moved, or the sun has: a still desk keeps the shadows it has. `n` counts the changes (the room looks for them: see
+// deskMoved there), and each pass draws when the count has gone on since it last did.
+export const DESK_STIR = { n: 0 };
 
 // how long each part of the world took to make (ms), for whoever is measuring the load: window.__gen
 export function timed<T>(name: string, fn: () => T): T {

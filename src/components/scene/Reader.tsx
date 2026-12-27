@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { play } from "@/lib/sfx";
 import { getMats } from "./materials";
-import { POST_U } from "./Post";
 import { clamp01, easeInOutCubic, nowS } from "./shared";
+import { SKY_U } from "./sky";
 
 // The novel as a physical book. Closed it sits on the desk; in reading mode
 // the cover swings open and pages turn with a curling page (bent geometry in
@@ -34,7 +34,7 @@ const PRINT_V = PW / (986 / 1400) / PD;
 
 // The paper and what is printed on it, shared by the pages lying open and the leaf that turns.
 const GLSL_PRINT = /* glsl */ `
-  uniform float uLinearOut;
+  uniform float uNight;
   float hashP(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float vnP(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hashP(i), hashP(i + vec2(1.0, 0.0)), f.x), mix(hashP(i + vec2(0.0, 1.0)), hashP(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -48,17 +48,35 @@ const GLSL_PRINT = /* glsl */ `
       // a touch sharper than the mip chain would choose: type stays crisp at an angle
       lum = texture2D(map, vec2(uv.x, v), -0.6).r;
     }
+    // (in full sun white paper burns out and the thin type goes with it: by day the leaf is exposed for, as an eye would)
+    float sunlit = 1.0 - uNight;
+    lum = mix(lum, lum * lum, sunlit);
     // paper: long fibres and a fine tooth, and the leaf darkening a little into the gutter
     float grain = 0.96 + 0.04 * vnP(uv * vec2(260.0, 420.0)) + 0.02 * (vnP(uv * vec2(40.0, 900.0)) - 0.5);
     float gutter = mix(1.0, 0.86, pow(1.0 - clamp(abs(uv.x - gutterSide) / 0.12, 0.0, 1.0), 2.0));
     // ink sits on the paper, a little warmer than black, never pure
-    return mix(INK, PAPER * grain, lum) * gutter;
+    return mix(INK, PAPER * grain, lum) * gutter * mix(1.0, 0.42, sunlit);
   }
 `;
-function makePageMaterial() {
-  return new THREE.ShaderMaterial({
-    side: THREE.DoubleSide,
-    uniforms: {
+// Paper lies in the same light as the desk under it: by day it is white in the sun, after dark it is dim like everything
+// round it. (It used to be drawn at its own fixed brightness, past the light and the lens, and glowed at night.)
+type Page = THREE.MeshStandardMaterial & { uni: Record<string, THREE.IUniform> };
+function litPage(uni: Record<string, THREE.IUniform>, params: THREE.MeshStandardMaterialParameters, key: string, vertHead: string, normal: string, place: string, fragHead: string, colour: string): Page {
+  const m = Object.assign(new THREE.MeshStandardMaterial({ roughness: 0.95, polygonOffset: true, ...params }), { uni });
+  m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uni, { uNight: SKY_U.uNight });
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>\nvarying vec2 vPg; varying float vShade;\n${vertHead}`)
+      .replace("#include <beginnormal_vertex>", normal || "#include <beginnormal_vertex>")
+      .replace("#include <begin_vertex>", place || "#include <begin_vertex>\nvPg = uv; vShade = 1.0;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vPg; varying float vShade;\n${fragHead}\n${GLSL_PRINT}`).replace("#include <map_fragment>", colour);
+  };
+  return m;
+}
+const makePageMaterial = () =>
+  litPage(
+    {
       uFront: { value: null as THREE.Texture | null },
       uBack: { value: null as THREE.Texture | null },
       uHasF: { value: 0 },
@@ -66,14 +84,11 @@ function makePageMaterial() {
       uP: { value: 0 },
       uCurl: { value: 0 },
       uDir: { value: 1 },
-      uLight: { value: 1 },
-      ...POST_U,
     },
-    vertexShader: /* glsl */ `
-      uniform float uP; uniform float uCurl; uniform float uDir;
-      varying vec2 vUv; varying float vShade;
-      void main(){
-        const float PI = 3.14159265;
+    { side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2 },
+    "leaf",
+    "uniform float uP; uniform float uCurl; uniform float uDir;",
+    /* glsl */ `
         float W = ${PW.toFixed(4)};
         float s = position.x;            // arc length from the spine, 0 .. W
         float z0 = position.z;
@@ -87,48 +102,29 @@ function makePageMaterial() {
         float a1 = clamp(uP * PI - lag * 0.55 + twist, 0.0, PI);
         float c = (a1 - a0) / W;
         float a = a0 + c * s;
+        vec3 objectNormal = vec3(-sin(a), cos(a), 0.0);`,
+    /* glsl */ `
         vec2 q = abs(c) < 0.01 ? vec2(cos(a0), sin(a0)) * s : vec2(sin(a) - sin(a0), cos(a0) - cos(a)) / c;
-        vec3 p = vec3(q.x, q.y + sp * 0.0012, z0);
-        vUv = uv;
-        vShade = (0.8 + 0.2 * abs(cos(a))) * (0.9 + 0.1 * smoothstep(0.0, 0.12, s / W));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uFront; uniform sampler2D uBack; uniform float uLight; uniform float uHasF; uniform float uHasB;
-      varying vec2 vUv; varying float vShade;
-      ${GLSL_PRINT}
-      void main(){
-        // its front is a right-hand page (gutter on its left edge), its back a left-hand one, seen mirrored
-        vec3 c = gl_FrontFacing ? printed(uFront, uHasF, vUv, 0.0) : printed(uBack, uHasB, vec2(1.0 - vUv.x, vUv.y), 1.0);
-        // a printed page is display-referred: through the lens it keeps its own paper white and ink (alpha 0, see Post)
-        gl_FragColor = vec4(c * vShade * uLight, 1.0 - uLinearOut);
-        #include <colorspace_fragment>
-      }`,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-}
+        vec3 transformed = vec3(q.x, q.y + sp * 0.0012, z0);
+        vPg = uv;
+        vShade = 0.9 + 0.1 * smoothstep(0.0, 0.12, s / W);`,
+    "uniform sampler2D uFront; uniform sampler2D uBack; uniform float uHasF; uniform float uHasB;",
+    // its front is a right-hand page (gutter on its left edge), its back a left-hand one, seen mirrored
+    "diffuseColor.rgb = (gl_FrontFacing ? printed(uFront, uHasF, vPg, 0.0) : printed(uBack, uHasB, vec2(1.0 - vPg.x, vPg.y), 1.0)) * vShade;",
+  );
 
-// the page lying flat: the same paper and print, and like the turning leaf it passes through the lens untouched
-function pageSurface(gutterSide: number) {
-  return new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: null as THREE.Texture | null }, uHas: { value: 0 }, ...POST_U },
-    vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform float uHas;
-      varying vec2 vUv;
-      ${GLSL_PRINT}
-      void main(){
-        gl_FragColor = vec4(printed(uMap, uHas, vUv, ${gutterSide.toFixed(1)}), 1.0 - uLinearOut);
-        #include <colorspace_fragment>
-      }`,
-    // (each layer of the open book wins its depth test by a fixed step over the one under it)
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-}
+// the page lying flat: the same paper and print (each layer of the open book wins its depth test by a fixed step over the one under it)
+const pageSurface = (gutterSide: number) =>
+  litPage(
+    { uMap: { value: null as THREE.Texture | null }, uHas: { value: 0 } },
+    { polygonOffsetFactor: -1, polygonOffsetUnits: -1 },
+    `page${gutterSide}`,
+    "",
+    "",
+    "",
+    "uniform sampler2D uMap; uniform float uHas;",
+    `diffuseColor.rgb = printed(uMap, uHas, vPg, ${gutterSide.toFixed(1)});`,
+  );
 
 function pageGeometry() {
   const g = new THREE.PlaneGeometry(PW, PD, 44, 8);
@@ -258,10 +254,10 @@ export function Reader({
       u[map].value = ok ? t : null;
       u[has].value = ok ? 1 : 0;
     };
-    set(left.uniforms, "uMap", "uHas", sh.L);
-    set(right.uniforms, "uMap", "uHas", sh.R);
-    set(turnMat.uniforms, "uFront", "uHasF", sh.F);
-    set(turnMat.uniforms, "uBack", "uHasB", sh.B);
+    set(left.uni, "uMap", "uHas", sh.L);
+    set(right.uni, "uMap", "uHas", sh.R);
+    set(turnMat.uni, "uFront", "uHasF", sh.F);
+    set(turnMat.uni, "uBack", "uHasB", sh.B);
   };
   const SPREADS = Math.floor(PAGES / 2) + 1;
   // spread s: left = page 2s (none on the first), right = page 2s + 1 (none after the last)
@@ -292,15 +288,15 @@ export function Reader({
   }, [reading]);
 
   // progress of the turning page: 0 = lying on the right, 1 = on the left
-  const prog = () => (turnMat.uniforms.uP.value as number);
+  const prog = () => (turnMat.uni.uP.value as number);
   const begin = (dir: 1 | -1, drag: boolean) => {
     const s = st.current;
     if (s.turn || s.open < 0.98) return false;
     if (dir === 1 && 2 * s.spread + 1 >= PAGES) return false;
     if (dir === -1 && s.spread === 0) return false;
     const p0 = dir === 1 ? 0 : 1;
-    turnMat.uniforms.uP.value = p0;
-    turnMat.uniforms.uDir.value = dir;
+    turnMat.uni.uP.value = p0;
+    turnMat.uni.uDir.value = dir;
     s.turn = { dir, t0: nowS(), from: p0, to: drag ? p0 : 1 - p0, drag, hand: drag };
     const sh = shown.current;
     if (dir === 1) {
@@ -452,13 +448,13 @@ export function Reader({
       turnMesh.current.visible = !!s.turn;
     }
     if (s.turn) {
-      turnMat.uniforms.uCurl.value = 1;
+      turnMat.uni.uCurl.value = 1;
       if (s.turn.drag) {
         const p = prog();
-        turnMat.uniforms.uP.value = p + (drag.current.target - p) * (1 - Math.exp(-dt * 22));
+        turnMat.uni.uP.value = p + (drag.current.target - p) * (1 - Math.exp(-dt * 22));
       } else {
         const k = clamp01((nowS() - s.turn.t0) / (0.62 * Math.max(0.4, Math.abs(s.turn.to - s.turn.from))));
-        turnMat.uniforms.uP.value = s.turn.from + (s.turn.to - s.turn.from) * easeInOutCubic(k);
+        turnMat.uni.uP.value = s.turn.from + (s.turn.to - s.turn.from) * easeInOutCubic(k);
         if (k >= 1) {
           const done = (s.turn.dir === 1 && s.turn.to === 1) || (s.turn.dir === -1 && s.turn.to === 0);
           if (done) s.spread += s.turn.dir;
